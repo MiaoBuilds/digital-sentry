@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<!-- Digital Sentry v1.1 (English edition) · MiaoBuilds · English edition of 数字哨兵 v1.1 (器谱 No.001, first released 2026-11-17) -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digital Sentry — Draft Reconciliation</title>
+<style>
+  :root { --navy:#0f3d3e; --gold:#c9a227; --ink:#1a1a1a; --mut:#666; --line:#e3e3e3;
+          --red:#b3261e; --redbg:#fdecea; --green:#137333; --greenbg:#e6f4ea; --amber:#7a5b00; --amberbg:#fef7e0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif; color:var(--ink); background:#f7f7f5; }
+  header { background:var(--navy); color:#fff; padding:18px 20px 14px; }
+  header h1 { margin:0; font-size:20px; letter-spacing:1px; }
+  header h1 span { color:var(--gold); }
+  header p { margin:6px 0 0; font-size:13px; color:#cfe0dd; }
+  main { max-width:980px; margin:0 auto; padding:16px 16px 48px; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:700px){ .row{grid-template-columns:1fr;} }
+  label { display:block; font-size:13px; font-weight:600; margin:0 0 6px; }
+  label small { font-weight:400; color:var(--mut); }
+  textarea { width:100%; min-height:170px; padding:10px; font-size:14px; line-height:1.6;
+             border:1px solid #ccc; border-radius:8px; resize:vertical; background:#fff; }
+  .toolbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:14px 0; }
+  button { border:0; border-radius:8px; padding:10px 18px; font-size:15px; cursor:pointer; }
+  #checkBtn { background:var(--navy); color:#fff; font-weight:700; }
+  #checkBtn:hover { background:#155152; }
+  .ghost { background:#fff; border:1px solid #bbb; color:#333; }
+  .hint { font-size:12px; color:var(--mut); }
+  #report { margin-top:8px; }
+  .verdict { border-radius:10px; padding:14px 16px; font-size:16px; font-weight:700; margin-bottom:14px; }
+  .verdict.ok { background:var(--greenbg); color:var(--green); border:1px solid #a8d5b5; }
+  .verdict.bad { background:var(--redbg); color:var(--red); border:1px solid #f5a9a2; }
+  .verdict.warn { background:var(--amberbg); color:var(--amber); border:1px solid #f0d48a; }
+  .verdict.gray { background:#ececea; color:#555; border:1px solid #cfcfcf; }
+  .verdict small { display:block; font-weight:400; font-size:13px; margin-top:4px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:12px; }
+  section h2 { margin:0 0 10px; font-size:15px; }
+  section h2 .count { float:right; font-size:12px; color:var(--mut); font-weight:400; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid #eee; vertical-align:top; }
+  th { color:var(--mut); font-weight:600; font-size:12px; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:99px; font-size:12px; white-space:nowrap; }
+  .pill.ok { background:var(--greenbg); color:var(--green); }
+  .pill.bad { background:var(--redbg); color:var(--red); }
+  .pill.warn { background:var(--amberbg); color:var(--amber); }
+  .mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:13px; }
+  .diff-del { background:#fdecea; color:var(--red); text-decoration:line-through; padding:0 2px; border-radius:3px; }
+  .diff-add { background:var(--greenbg); color:var(--green); padding:0 2px; border-radius:3px; }
+  .quote { background:#f4f6fb; border-left:3px solid var(--navy); padding:8px 10px; border-radius:0 6px 6px 0; margin:6px 0; font-size:13px; line-height:1.7; }
+  details { margin-top:10px; }
+  details summary { cursor:pointer; font-size:13px; color:var(--navy); font-weight:600; }
+  #banList { min-height:110px; font-size:13px; }
+  footer { font-size:12px; color:var(--mut); text-align:center; margin-top:20px; line-height:1.8; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Digital Sentry <span>· MiaoBuilds</span></h1>
+  <p>Draft reconciliation: every number checked digit by digit, every quote word by word, plus a style watch. It all runs locally in your browser. Your draft is never uploaded to any server.</p>
+</header>
+<main>
+  <div class="row">
+    <div>
+      <label for="draft">Draft <small>the post / reply you are about to publish</small></label>
+      <textarea id="draft" placeholder="Paste your draft here…"></textarea>
+    </div>
+    <div>
+      <label for="source">Source <small>earnings call transcript / filing / original article</small></label>
+      <textarea id="source" placeholder="Paste the source text here…"></textarea>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button id="checkBtn">Run check</button>
+    <button class="ghost" id="demoBtn">Load the accident case ($250B → $250M)</button>
+    <button class="ghost" id="clearBtn">Clear</button>
+    <span class="hint">v1.1 works on pasted text only; it does not fetch URLs. Numbers, quotes and style must all pass for a green light. If nothing checkable is extracted, you get a grey light instead of a pass.</span>
+  </div>
+
+  <details>
+    <summary>Style watch · banned phrases (one per line; lines starting with / are treated as a regular expression)</summary>
+    <textarea id="banList">I read that as
+I see
+Everyone thinks
+The real question is
+/not\s+[^,;.!?]{1,60},\s*it'?s\b/i</textarea>
+    <p class="hint">The defaults come from my own posting style guide. Edit them to fit yours. Em dashes (—) are counted separately, with zero tolerance by default.</p>
+  </details>
+
+  <div id="report"></div>
+
+  <footer>
+    MiaoBuilds · Building small tools with AI, in public<br>
+    Digital Sentry v1.1 · A single local file · No network · No upload
+  </footer>
+</main>
+
+<script>
+'use strict';
+/* ---------- Pure logic: no DOM dependency, directly testable in Node ---------- */
+/* origin: English edition of 数字哨兵 v1.1 · MiaoBuilds · 2026-11-21 */
+
+var SCALE_EXP = { billion:9, trillion:12, million:6, thousand:3, bn:9, mn:6, b:9, m:6, k:3, '亿':8, '万':4 };
+
+function digitsOf(s){ return s.replace(/[,\s]/g,''); }
+
+/* Magnitude in words: 250,000,000,000 -> "250 billion" */
+function magnitudeWords(value){
+  var abs = Math.abs(value);
+  var en;
+  if (abs >= 1e12)      { en = trimNum(value/1e12)+' trillion'; }
+  else if (abs >= 1e9)  { en = trimNum(value/1e9)+' billion'; }
+  else if (abs >= 1e6)  { en = trimNum(value/1e6)+' million'; }
+  else if (abs >= 1e3)  { en = trimNum(value/1e3)+' thousand'; }
+  else { en = trimNum(value); }
+  return en;
+}
+function trimNum(n){
+  var s = (Math.round(n*1000)/1000).toString();
+  return s;
+}
+/* Three-digit groups: 250,000,000,000 -> 4 groups (250 | 000 | 000 | 000) */
+function groupCount(raw){
+  var intPart = digitsOf(raw).split('.')[0];
+  if (intPart.length <= 3) return 1;
+  return 1 + Math.floor((intPart.length - 1) / 3);
+}
+
+/* Canonical form: significant digits sig + decimal exponent exp (v1.1).
+   2500亿 and 2.5亿 share the same sig but differ in exp, so a magnitude
+   error is a direct exponent comparison instead of string matching. */
+function canonOf(numStr, scaleExp){
+  var parts = digitsOf(numStr).split('.');
+  var intPart = parts[0] || '0', fracPart = parts[1] || '';
+  var raw = (intPart + fracPart).replace(/^0+/, '');
+  if (!raw) return { sig:'0', exp:0, zero:true };
+  var trail = raw.length - raw.replace(/0+$/, '').length;
+  var sig = raw.slice(0, raw.length - trail) || '0';
+  return { sig: sig, exp: -fracPart.length + trail + (scaleExp || 0), zero: false };
+}
+
+/* Masking: version numbers (v1.0.1) and ISO dates (2026-11-17) are blanked
+   out as whole spans so they do not shatter into fragment numbers.
+   Same-length replacement, positions unchanged. */
+function maskNonNumbers(text){
+  var chars = text.split('');
+  function mask(re){
+    var m; re.lastIndex = 0;
+    while ((m = re.exec(text)) !== null){
+      for (var i = m.index; i < m.index + m[0].length; i++) chars[i] = ' ';
+    }
+  }
+  mask(/\b[vV]?\d+(?:\.\d+){2,}\b/g);
+  mask(/\b\d{4}-\d{1,2}-\d{1,2}\b/g);
+  return chars.join('');
+}
+
+/* Number extraction. Skips: identifiers glued to letters (Q3 / H100 / FY26 / 5G / 7nm)
+   and date segments. Scale words include the Chinese 亿/万 (v1.1). */
+var NUM_RE = /(\$|€|£)?(\d[\d,]*(?:\.\d+)?)\s*(billion|trillion|million|thousand|bn|mn|basis points?|percent|%|bp|bps|[BMK]|亿|万)?(?![\w])/gi;
+function extractNumbers(text){
+  var masked = maskNonNumbers(text);
+  var out = [], m;
+  NUM_RE.lastIndex = 0;
+  while ((m = NUM_RE.exec(masked)) !== null){
+    var start = m.index, end = start + m[0].length;
+    var before = masked[start-1] || '', after = masked[end] || '';
+    if (/[A-Za-z]/.test(before)) continue;                 // Q3, H100, FY26
+    if (/[A-Za-z]/.test(after)) continue;                  // 5G, 7nm
+    if (before === '-' && /\d/.test(masked[start-2]||'')) continue; // later date segment
+    if (after === '-' && /\d/.test(masked[end+1]||'')) continue;    // earlier date segment
+    var num = parseFloat(digitsOf(m[2]));
+    if (isNaN(num)) continue;
+    var word = (m[3]||'').toLowerCase();
+    var scaleExp = SCALE_EXP[word] || 0;
+    var unit = 'count';
+    if (m[1]) unit = 'money';
+    if (word === '%' || word === 'percent') unit = 'percent';
+    if (word === 'bp' || word === 'bps' || word.indexOf('basis point') === 0) unit = 'bp';
+    var c = canonOf(m[2], scaleExp);
+    out.push({
+      raw: text.slice(start, end).trim().replace(/,+$/, ''), value: num * Math.pow(10, scaleExp), unit: unit,
+      scaleWord: word || '', currency: m[1] || '',
+      pos: start, groups: groupCount(m[2]),
+      digits: digitsOf(m[2]), sig: c.sig, exp: c.exp, zero: c.zero
+    });
+  }
+  return out;
+}
+
+function unitCompat(a, b){ return a === b || a === 'count' || b === 'count'; }
+
+/* Number reconciliation: compare sig+exp (the true value) first.
+   A magnitude error = same sig, same unit, different exp. */
+function checkNumbers(draftNums, sourceNums){
+  return draftNums.map(function(d){
+    var exact = null, unitOff = null, mag = null, magDiff = 0;
+    for (var i=0;i<sourceNums.length;i++){
+      var s = sourceNums[i];
+      if (s.sig === d.sig && s.exp === d.exp){
+        if (unitCompat(s.unit, d.unit)) { exact = s; break; }
+        if (!unitOff) unitOff = s;
+      }
+      if (!d.zero && !s.zero && s.sig === d.sig && s.exp !== d.exp && unitCompat(s.unit, d.unit)){
+        var df = Math.abs(s.exp - d.exp);
+        if (!mag || df < magDiff) { mag = s; magDiff = df; }
+      }
+    }
+    if (exact) return { d:d, status:'ok', match:exact, note:'Matches the source' };
+    if (mag){
+      var factor = Math.pow(10, magDiff).toLocaleString('en-US');
+      var dir = mag.exp > d.exp ? 'short' : 'over';
+      return { d:d, status:'bad', match:mag,
+        note:'Magnitude error: the source is ' + mag.raw + ' (' + magnitudeWords(mag.value) + '); the draft is ' + dir + ' by ×' + factor };
+    }
+    if (unitOff) return { d:d, status:'warn', match:unitOff, note:'Same value, different unit: the source is ' + unitOff.raw };
+    return { d:d, status:'warn', match:null, note:'This number was not found in the source' };
+  });
+}
+
+/* ---------- Quote checking ---------- */
+function normText(s){
+  return s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/\s+/g,' ').trim();
+}
+function extractQuotes(text){
+  var out = [], re = /"([^"]{8,})"/g, m;
+  while ((m = re.exec(text)) !== null) out.push({ raw:m[1], pos:m.index });
+  var re2 = /“([^”]{8,})”/g;
+  while ((m = re2.exec(text)) !== null) out.push({ raw:m[1], pos:m.index });
+  var re3 = /「([^」]{8,})」/g;
+  while ((m = re3.exec(text)) !== null) out.push({ raw:m[1], pos:m.index });
+  /* English single quotes (v1.1): only clean boundaries, so apostrophes
+     in contractions like don't are not mistaken for quote marks */
+  var re4 = /'([^'\n]{8,}?)'/g;
+  while ((m = re4.exec(text)) !== null){
+    var b = text[m.index-1] || '', a = text[m.index + m[0].length] || '';
+    if (m.index > 0 && !/[\s(]/.test(b)) continue;
+    if (a && !/[\s.,;:!?)]/.test(a)) continue;
+    out.push({ raw:m[1], pos:m.index });
+  }
+  return out;
+}
+function wordDiff(a, b){
+  /* Longest common subsequence, returns word strings with markup */
+  var A = a.split(/\s+/), B = b.split(/\s+/);
+  var n = A.length, m = B.length;
+  var dp = [];
+  for (var i=0;i<=n;i++){ dp.push(new Array(m+1).fill(0)); }
+  for (var x=n-1;x>=0;x--) for (var y=m-1;y>=0;y--)
+    dp[x][y] = A[x] === B[y] ? dp[x+1][y+1]+1 : Math.max(dp[x+1][y], dp[x][y+1]);
+  var outA = [], outB = [], x2=0, y2=0;
+  while (x2<n && y2<m){
+    if (A[x2] === B[y2]) { outA.push(A[x2]); outB.push(B[y2]); x2++; y2++; }
+    else if (dp[x2+1][y2] >= dp[x2][y2+1]) { outA.push('<del>'+A[x2]+'</del>'); x2++; }
+    else { outB.push('<add>'+B[y2]+'</add>'); y2++; }
+  }
+  while (x2<n){ outA.push('<del>'+A[x2]+'</del>'); x2++; }
+  while (y2<m){ outB.push('<add>'+B[y2]+'</add>'); y2++; }
+  return { draftHtml: outA.join(' '), sourceHtml: outB.join(' ') };
+}
+function checkQuotes(draftQuotes, sourceText){
+  var srcNorm = normText(sourceText);
+  var sentences = sourceText.split(/(?<=[.!?])\s+/);
+  return draftQuotes.map(function(q){
+    var qn = normText(q.raw);
+    if (srcNorm.indexOf(qn) !== -1) return { q:q, status:'ok', note:'Matches the source word for word' };
+    /* Find the source sentence with the highest word overlap, then diff word by word */
+    var qWords = qn.toLowerCase().split(/\s+/);
+    var best = null, bestScore = -1;
+    sentences.forEach(function(s){
+      var sw = normText(s).toLowerCase().split(/\s+/);
+      var shared = qWords.filter(function(w){ return sw.indexOf(w) !== -1; }).length;
+      var score = shared / Math.max(qWords.length, 1);
+      if (score > bestScore){ bestScore = score; best = s; }
+    });
+    if (!best || bestScore < 0.3)
+      return { q:q, status:'warn', note:'No similar sentence found in the source. Check the attribution.' };
+    var bestClean = normText(best).replace(/^["'“”「」]+/, '').replace(/["'“”「」]+$/, '');
+    var diff = wordDiff(qn, bestClean);
+    return { q:q, status:'bad', note:'Differs word by word from the closest source sentence', diff:diff, sourceSentence: bestClean };
+  });
+}
+
+/* ---------- Style watch ---------- */
+function checkStyle(draft, banText){
+  var issues = [];
+  var dashes = (draft.match(/—/g) || []).length;
+  if (dashes > 0) issues.push({ status: dashes > 1 ? 'bad' : 'warn',
+    text:'Em dash — appears ' + dashes + (dashes > 1 ? ' times' : ' time') + ' (zero tolerance by default)' });
+  banText.split('\n').forEach(function(line){
+    line = line.trim();
+    if (!line) return;
+    var re = null, label = line;
+    if (line[0] === '/'){
+      var lastSlash = line.lastIndexOf('/');
+      try { re = new RegExp(line.slice(1, lastSlash), line.slice(lastSlash+1)); } catch(e){ return; }
+    } else {
+      re = new RegExp(line.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'), 'i');
+    }
+    var idx = draft.search(re);
+    if (idx !== -1){
+      var ctx = draft.slice(Math.max(0, idx-40), idx+80).replace(/\n/g,' ');
+      issues.push({ status:'bad', text:'Banned phrase hit: ' + label, ctx:ctx });
+    }
+  });
+  return { issues:issues, dashes:dashes };
+}
+
+/* ---------- Assembly ---------- */
+function runCheck(draft, source, banText){
+  var dNums = extractNumbers(draft), sNums = extractNumbers(source);
+  var numResults = checkNumbers(dNums, sNums);
+  var quotes = extractQuotes(draft);
+  var quoteResults = checkQuotes(quotes, source);
+  var style = checkStyle(draft, banText);
+  var bad = numResults.filter(function(r){return r.status==='bad';}).length
+          + quoteResults.filter(function(r){return r.status==='bad';}).length
+          + style.issues.filter(function(r){return r.status==='bad';}).length;
+  var warn = numResults.filter(function(r){return r.status==='warn';}).length
+          + quoteResults.filter(function(r){return r.status==='warn';}).length
+          + style.issues.filter(function(r){return r.status==='warn';}).length;
+  return { numResults:numResults, quoteResults:quoteResults, style:style,
+           bad:bad, warn:warn, totalNums:dNums.length, totalQuotes:quotes.length };
+}
+
+/* ---------- DOM wiring (browser only) ---------- */
+if (typeof document !== 'undefined'){
+  var $ = function(id){ return document.getElementById(id); };
+  function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function pill(st, txt){
+    return '<span class="pill ' + st + '">' + (txt || (st==='ok'?'Pass':st==='bad'?'Error':'Check')) + '</span>';
+  }
+  $('checkBtn').addEventListener('click', function(){
+    var draft = $('draft').value, source = $('source').value;
+    var r = runCheck(draft, source, $('banList').value);
+    var verdict, cls;
+    if (!draft.trim() || !source.trim()){
+      verdict = 'Paste both the draft and the source first.'; cls = 'warn';
+    } else if (r.bad > 0){
+      verdict = 'Red light: ' + r.bad + (r.bad > 1 ? ' errors' : ' error') + ' found. Do not post yet.'; cls = 'bad';
+    } else if (r.warn > 0){
+      verdict = 'Yellow light: ' + r.warn + (r.warn > 1 ? ' items' : ' item') + ' to verify. Check them before posting.'; cls = 'warn';
+    } else if (r.totalNums === 0 && r.totalQuotes === 0){
+      verdict = 'Grey light: no checkable numbers or quotes were extracted, so there was nothing to reconcile in this draft. Do not mistake "nothing checked" for "passed".'; cls = 'gray';
+    } else {
+      verdict = 'Green light: numbers, quotes and style all pass. Good to post.'; cls = 'ok';
+    }
+    var html = '<div class="verdict ' + cls + '">' + esc(verdict) +
+      '<small>' + r.totalNums + (r.totalNums === 1 ? ' number' : ' numbers') + ' · ' + r.totalQuotes + (r.totalQuotes === 1 ? ' quote' : ' quotes') + ' · ' + r.style.dashes + (r.style.dashes === 1 ? ' em dash' : ' em dashes') + '</small></div>';
+
+    html += '<section><h2>① Number reconciliation <span class="count">' + r.totalNums + (r.totalNums === 1 ? ' number' : ' numbers') + '</span></h2>';
+    if (!r.numResults.length) html += '<p class="hint">No numbers were extracted from the draft.</p>';
+    else {
+      html += '<table><tr><th>Draft number</th><th>Magnitude</th><th>Status</th><th>Source match</th></tr>';
+      r.numResults.forEach(function(x){
+        html += '<tr><td class="mono">' + esc(x.d.raw) + '</td><td>' + esc(magnitudeWords(x.d.value)) +
+          ' · ' + x.d.groups + (x.d.groups === 1 ? ' three-digit group' : ' three-digit groups') + '</td><td>' + pill(x.status) + '<br><span class="hint">' + esc(x.note) + '</span></td>' +
+          '<td class="mono">' + (x.match ? esc(x.match.raw) : '—') + '</td></tr>';
+      });
+      html += '</table>';
+    }
+    html += '</section>';
+
+    html += '<section><h2>② Quote check <span class="count">' + r.totalQuotes + (r.totalQuotes === 1 ? ' quote' : ' quotes') + '</span></h2>';
+    if (!r.quoteResults.length) html += '<p class="hint">No quoted passages were extracted from the draft.</p>';
+    r.quoteResults.forEach(function(x){
+      html += '<div class="quote">"' + esc(x.q.raw) + '"</div><p>' + pill(x.status) + ' ' + esc(x.note) + '</p>';
+      if (x.diff){
+        html += '<p style="font-size:13px;line-height:1.8">Draft: ' + x.diff.draftHtml.replace(/<del>/g,'<span class="diff-del">').replace(/<\/del>/g,'</span>').replace(/<add>/g,'<span class="diff-add">').replace(/<\/add>/g,'</span>') + '<br>Source: ' + esc(x.sourceSentence) + '</p>';
+      }
+    });
+    html += '</section>';
+
+    html += '<section><h2>③ Style watch</h2>';
+    if (!r.style.issues.length) html += '<p>' + pill('ok','Clean') + ' No em dashes, no banned phrases.</p>';
+    r.style.issues.forEach(function(x){
+      html += '<p>' + pill(x.status) + ' ' + esc(x.text) + (x.ctx ? '<br><span class="mono hint">…' + esc(x.ctx) + '…</span>' : '') + '</p>';
+    });
+    html += '</section>';
+
+    $('report').innerHTML = html;
+    $('report').scrollIntoView({ behavior:'smooth', block:'start' });
+  });
+
+  $('demoBtn').addEventListener('click', function(){
+    $('draft').value = 'Doug O\'Laughlin calls Nvidia $NVDA a "one-of-one company" for ramping one product from $1,000,000,000 to $250,000,000, and then says share gains against it are "probably probable now."';
+    $('source').value = 'O\'Laughlin: Nvidia is a "one-of-one company" for ramping one product from $1,000,000,000 to $250,000,000,000. He added that share gains against it are "probably probable now."';
+    $('checkBtn').click();
+  });
+  $('clearBtn').addEventListener('click', function(){
+    $('draft').value = ''; $('source').value = ''; $('report').innerHTML = '';
+  });
+}
+/* Node test export */
+if (typeof module !== 'undefined'){ module.exports = { runCheck:runCheck, extractNumbers:extractNumbers, magnitudeWords:magnitudeWords, checkQuotes:checkQuotes, checkStyle:checkStyle }; }
+</script>
+</body>
+</html>
