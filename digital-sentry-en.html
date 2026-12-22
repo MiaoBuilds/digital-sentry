@@ -1,10 +1,21 @@
 <!DOCTYPE html>
-<!-- Digital Sentry v1.1 (English edition) · MiaoBuilds · English edition of 数字哨兵 v1.1 (器谱 No.001, first released 2026-11-17) -->
+<!-- Digital Sentry v1.3.2 (English edition) · MiaoBuilds · English edition of 数字哨兵 (器谱 No.001, KWSSZ-9C1E, first released 2026-11-17; v1.2 false-green fixes 2026-12-12; v1.3 export reports 2026-12-16; v1.3.1 audit fixes 2026-12-19; v1.3.2 unit-crosstalk fix 2026-12-19) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Digital Sentry — Draft Reconciliation</title>
+<title>Digital Sentry: Draft Reconciliation</title>
+<meta name="description" content="Digital Sentry: paste your draft and its source, and it checks every number digit by digit and every quote word by word before you publish. Free, one file, runs locally, uploads nothing.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://miaobuilds.com/digital-sentry/">
+<meta property="og:title" content="Digital Sentry: Draft Reconciliation">
+<meta property="og:description" content="Check every number in your draft against your source, before you publish. Free, one file, runs locally.">
+<meta property="og:image" content="https://miaobuilds.com/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Digital Sentry: Draft Reconciliation">
+<meta name="twitter:description" content="Check every number in your draft against your source, before you publish. Free, one file, runs locally.">
+<meta name="twitter:image" content="https://miaobuilds.com/og.png">
+
 <style>
   :root { --navy:#0f3d3e; --gold:#c9a227; --ink:#1a1a1a; --mut:#666; --line:#e3e3e3;
           --red:#b3261e; --redbg:#fdecea; --green:#137333; --greenbg:#e6f4ea; --amber:#7a5b00; --amberbg:#fef7e0; }
@@ -52,9 +63,37 @@
   details summary { cursor:pointer; font-size:13px; color:var(--navy); font-weight:600; }
   #banList { min-height:110px; font-size:13px; }
   footer { font-size:12px; color:var(--mut); text-align:center; margin-top:20px; line-height:1.8; }
+  .exportbar { display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:#fff;
+               border:1px solid var(--line); border-radius:10px; padding:10px 12px; margin:12px 0 4px; }
+  .exportbar[hidden] { display:none; }
+  .exportbar .export-label { font-size:13px; font-weight:700; color:var(--navy); margin-right:2px; }
+  .exportbar button { padding:8px 14px; font-size:14px; }
+  .exportbar button:hover { border-color:var(--navy); color:var(--navy); }
+  #printHead { display:none; }
+  @media print {
+    @page { margin:16mm; }
+    body { background:#fff; }
+    .noprint, .row, .toolbar, details, footer, .exportbar, button { display:none !important; }
+    header { background:#fff; color:#000; padding:0 0 8px; }
+    header h1 span { color:#000; }
+    header p { color:#333; }
+    main { max-width:none; padding:0; }
+    #printHead { display:block; font-size:12px; color:#444; border-bottom:1px solid #ccc;
+                 padding-bottom:8px; margin-bottom:12px; line-height:1.7; }
+    section { border:1px solid #ddd; break-inside:auto; }
+    tr, .quote { break-inside:avoid; }
+    .verdict, .pill, .quote, .diff-del, .diff-add { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .pill { border:1px solid currentColor; }
+    a { color:#000; text-decoration:none; }
+  }
 </style>
 </head>
 <body>
+<div class="noprint" style="background:#0f3d3e;color:#cfe0dd;font-size:13px;padding:8px 16px;display:flex;justify-content:space-between;align-items:center;">
+  <a href="/" style="color:#fff;text-decoration:none;font-weight:700;">&larr; MiaoBuilds</a>
+  <a href="https://github.com/MiaoBuilds/digital-sentry" style="color:#c9a227;text-decoration:none;font-weight:700;">View on GitHub</a>
+</div>
+<div class="noprint" style="background:#eef4f3;color:#0f3d3e;font-size:14px;line-height:1.6;padding:10px 16px;">For writers and researchers: reconcile a draft against its source before you publish. Runs locally in your browser; nothing is uploaded.</div>
 <header>
   <h1>Digital Sentry <span>· MiaoBuilds</span></h1>
   <p>Draft reconciliation: every number checked digit by digit, every quote word by word, plus a style watch. It all runs locally in your browser. Your draft is never uploaded to any server.</p>
@@ -75,7 +114,7 @@
     <button id="checkBtn">Run check</button>
     <button class="ghost" id="demoBtn">Load the accident case ($250B → $250M)</button>
     <button class="ghost" id="clearBtn">Clear</button>
-    <span class="hint">v1.1 works on pasted text only; it does not fetch URLs. Numbers, quotes and style must all pass for a green light. If nothing checkable is extracted, you get a grey light instead of a pass.</span>
+    <span class="hint">v1.3.2 works on pasted text only; it does not fetch URLs. Numbers, quotes and style must all pass for a green light. If nothing checkable is extracted, you get a grey light instead of a pass.</span>
   </div>
 
   <details>
@@ -88,20 +127,32 @@ The real question is
     <p class="hint">The defaults come from my own posting style guide. Edit them to fit yours. Em dashes (—) are counted separately, with zero tolerance by default.</p>
   </details>
 
+  <div id="printHead"></div>
+
+  <div id="exportBar" class="exportbar" hidden>
+    <span class="export-label">Export report</span>
+    <button class="ghost" id="copyMdBtn">Copy Markdown</button>
+    <button class="ghost" id="dlMdBtn">Download .md</button>
+    <button class="ghost" id="dlCsvBtn">Download CSV</button>
+    <button class="ghost" id="printBtn">Print / PDF</button>
+    <span class="hint" id="exportStatus" role="status"></span>
+  </div>
+
   <div id="report"></div>
 
   <footer>
     MiaoBuilds · Building small tools with AI, in public<br>
-    Digital Sentry v1.1 · A single local file · No network · No upload
+    Digital Sentry v1.3.2 · A single local file · No network · No upload<br>
+    <a href="https://github.com/MiaoBuilds/digital-sentry/releases/download/v1.3.2/digital-sentry-en.html" style="color:#0f3d3e;">Download this file</a> · <a href="https://github.com/MiaoBuilds/digital-sentry" style="color:#0f3d3e;">View on GitHub</a>
   </footer>
 </main>
 
 <script>
 'use strict';
 /* ---------- Pure logic: no DOM dependency, directly testable in Node ---------- */
-/* origin: English edition of 数字哨兵 v1.1 · MiaoBuilds · 2026-11-21 */
+/* origin: KWSSZ-9C1E · English edition of 数字哨兵 · MiaoBuilds · v1.2 false-green fixes 2026-12-12 · v1.3 export reports 2026-12-16 · v1.3.1 audit fixes 2026-12-19 */
 
-var SCALE_EXP = { billion:9, trillion:12, million:6, thousand:3, bn:9, mn:6, b:9, m:6, k:3, '亿':8, '万':4 };
+var SCALE_EXP = { trillion:12, billion:9, million:6, thousand:3, hundred:2, bn:9, mn:6, b:9, m:6, k:3, '亿':8, '万':4 };
 
 function digitsOf(s){ return s.replace(/[,\s]/g,''); }
 
@@ -156,65 +207,265 @@ function maskNonNumbers(text){
   return chars.join('');
 }
 
-/* Number extraction. Skips: identifiers glued to letters (Q3 / H100 / FY26 / 5G / 7nm)
-   and date segments. Scale words include the Chinese 亿/万 (v1.1). */
-var NUM_RE = /(\$|€|£)?(\d[\d,]*(?:\.\d+)?)\s*(billion|trillion|million|thousand|bn|mn|basis points?|percent|%|bp|bps|[BMK]|亿|万)?(?![\w])/gi;
+/* Number extraction (v1.2 false-green fixes).
+   v1.2 changes vs v1.1: sign is captured (-$5m, -5%, +5%); parenthesised
+   amounts are negative (($5 million) = -$5 million); currency is compared,
+   not just unit class; "percentage points" / pp is its own unit and never
+   matches percent; ranges ($10-12 million) extract both endpoints with the
+   trailing scale/currency inherited; basis points convert (100bp = 1
+   percentage point); suspected rounding is called out; spelled-out numbers
+   (one-twenty + scale) and multiples (20x) are extracted; every number
+   carries a source-context snippet for eyeballing.
+   v1.3.1 audit fixes: cents/50c/¢ convert at 1/100 of a dollar; HK$/NT$/A$/
+   C$/S$ and other currency prefixes extract with their own currency; a bare
+   or count number never green-matches a percent; multiplier words (doubled,
+   tripled, halved, twofold, twice) and spelled zero are extracted.
+   Still skipped: identifiers glued to letters (Q3 / H100 / FY26 / 5G / 7nm)
+   and date segments. Scale words include the Chinese 亿/万. */
+var CURRENCY_WORD = { dollar:'$', dollars:'$', euro:'€', euros:'€', pound:'£', pounds:'£',
+                      yuan:'¥', yen:'¥', usd:'$', eur:'€', gbp:'£', cny:'¥', jpy:'¥',
+                      'us$':'$', 'hk$':'HK$', 'nt$':'NT$', 'a$':'A$', 'c$':'C$', 's$':'S$', 'nz$':'NZ$',
+                      hkd:'HK$', twd:'NT$', aud:'A$', cad:'C$', sgd:'S$', nzd:'NZ$',
+                      inr:'₹', krw:'₩', chf:'CHF', brl:'R$', mxn:'MX$', zar:'ZAR',
+                      sek:'SEK', nok:'NOK', dkk:'DKK', pln:'zł', thb:'฿', idr:'Rp',
+                      myr:'RM', php:'₱', rub:'₽', 'try':'₺', aed:'AED', ils:'₪' };
+var UNIT_WORDS = 'percentage points?|basis points?|billion|trillion|million|thousand|percent|cents?|bn|mn|bps|bp|pp|%|¢|[BMK]|亿|万';
+
+function unitOfWord(word, currency){
+  if (word === '%' || word === 'percent') return 'percent';
+  if (word.indexOf('percentage point') === 0 || word === 'pp') return 'pp';
+  if (word === 'bp' || word === 'bps' || word.indexOf('basis point') === 0) return 'bp';
+  if (word === 'x') return 'multiple';
+  if (word === 'cent' || word === 'cents' || word === '¢' || word === 'c') return 'money';
+  if (currency) return 'money';
+  return 'count';
+}
+function ctxOf(text, start, end){
+  var a = Math.max(0, start - 42), b = Math.min(text.length, end + 42);
+  var s = text.slice(a, b).replace(/\s+/g, ' ').trim();
+  return (a > 0 ? '…' : '') + s + (b < text.length ? '…' : '');
+}
+function makeNum(text, start, end, raw, numStr, numVal, scaleExp, unit, currency, sign){
+  var c = canonOf(numStr, scaleExp);
+  return { raw: raw, value: sign * numVal * Math.pow(10, scaleExp), unit: unit,
+    currency: currency || '', sign: sign, pos: start, end: end,
+    groups: groupCount(numStr), digits: digitsOf(numStr),
+    sig: c.sig, exp: c.exp, zero: c.zero, ctx: ctxOf(text, start, end) };
+}
+
+var RANGE_RE = new RegExp('((?:[A-Z]{1,3}\\$|\\$|€|£|¥|₹|₩|USD|EUR|GBP|CNY|JPY|HKD|TWD|AUD|CAD|SGD|NZD|INR|KRW|CHF|BRL|MXN|ZAR|SEK|NOK|DKK|PLN|THB|IDR|MYR|PHP|RUB|TRY|AED|ILS))?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(' + UNIT_WORDS + ')?(?:\\s*[-–—~]\\s*|\\s+to\\s+)((?:[A-Z]{1,3}\\$|\\$|€|£|¥|₹|₩|USD|EUR|GBP|CNY|JPY|HKD|TWD|AUD|CAD|SGD|NZD|INR|KRW|CHF|BRL|MXN|ZAR|SEK|NOK|DKK|PLN|THB|IDR|MYR|PHP|RUB|TRY|AED|ILS))?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(' + UNIT_WORDS + ')?(?![\\w])', 'gi');
+var NUM_RE = /(\()?\s*(?:(-|\+|−)([A-Z]{1,3}\$|\$|€|£|¥|₹|₩)?|([A-Z]{1,3}\$|\$|€|£|¥|₹|₩|USD|EUR|GBP|CNY|JPY|HKD|TWD|AUD|CAD|SGD|NZD|INR|KRW|CHF|BRL|MXN|ZAR|SEK|NOK|DKK|PLN|THB|IDR|MYR|PHP|RUB|TRY|AED|ILS)\s*)?(\d[\d,]*(?:\.\d+)?)(x(?![\w]))?\s*(percentage points?|basis points?|billion|trillion|million|thousand|percent|cents?|bn|mn|bps|bp|pp|%|¢|c(?![A-Za-z])|[BMK]|亿|万)?\s*(dollars?|euros?|pounds?|yuan|yen)?(\))?(?![\w])/gi;
+var SPELLED_VAL = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10,
+  eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16, seventeen:17,
+  eighteen:18, nineteen:19, twenty:20 };
+var SPELLED_SCALE_RE = /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(?:(hundred)(?:\s+(thousand|million|billion|trillion))?|(thousand|million|billion|trillion))(?:\s+(dollars?|euros?|pounds?|yuan|yen))?\b/gi;
+var SPELLED_PCT_RE = /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\s+(percent|percentage points?|basis points?|pp|bp|cents?)\b/gi;
+
+/* Multiplier words and spelled zero (v1.3.1): "doubled" vs "tripled" and
+   "zero" vs "$5 million" must produce a verdict, not silence. */
+var MULT_VAL = { doubled:2, doubling:2, tripled:3, tripling:3, quadrupled:4, quadrupling:4,
+  halved:0.5, halving:0.5, twofold:2, threefold:3, fourfold:4, fivefold:5, sixfold:6,
+  sevenfold:7, eightfold:8, ninefold:9, tenfold:10, twice:2, thrice:3 };
+var MULT_RE = /\b(doubled|doubling|tripled|tripling|quadrupled|quadrupling|halved|halving|twofold|threefold|fourfold|fivefold|sixfold|sevenfold|eightfold|ninefold|tenfold|twice|thrice)\b/gi;
+var ZERO_RE = /\bzero\b/gi;
+
 function extractNumbers(text){
   var masked = maskNonNumbers(text);
+  var chars = masked.split('');
   var out = [], m;
+
+  /* Ranges first: both endpoints, inheriting trailing scale/currency.
+     A bare "10-12" with no currency/scale/unit on either end is left alone
+     (dates, page ranges); it is not silently treated as checked. */
+  RANGE_RE.lastIndex = 0;
+  while ((m = RANGE_RE.exec(masked)) !== null){
+    var rStart = m.index, rEnd = rStart + m[0].length;
+    while (rStart < rEnd && masked[rStart] === ' ') rStart++;
+    var rBefore = masked[rStart-1] || '';
+    if (/[A-Za-z0-9]/.test(rBefore)) continue;
+    var cur1 = m[1] ? (CURRENCY_WORD[m[1].toLowerCase()] || m[1].toUpperCase()) : '';
+    var cur2 = m[4] ? (CURRENCY_WORD[m[4].toLowerCase()] || m[4].toUpperCase()) : '';
+    var word1 = (m[3]||'').toLowerCase(), word2 = (m[6]||'').toLowerCase();
+    if (!cur1 && !cur2 && !word1 && !word2) continue;
+    /* v1.3.2 unit-crosstalk fix: "rose 4% to $19.4 million" is not a range.
+       A rate unit (%/pp/bp) on one end and money (currency/scale/cents) on
+       the other means two separate numbers; inheriting one unit across both
+       mislabelled the amount and downgraded magnitude reds to yellow. */
+    var isRate = function(w){ return w === '%' || w === 'percent' || w === 'pp' ||
+      w === 'bp' || w === 'bps' || w.indexOf('percentage point') === 0 ||
+      w.indexOf('basis point') === 0; };
+    var isMoney = function(w, cur){ return !!cur || w === 'cent' || w === 'cents' ||
+      w === '¢' || !!SCALE_EXP[w] || w === 'bn' || w === 'mn' || /^[BMK]$/.test(w); };
+    if ((isRate(word1) && isMoney(word2, cur2)) ||
+        (isRate(word2) && isMoney(word1, cur1))) continue;
+    var currency = cur1 || cur2;
+    var wA = word1 || word2, wB = word2 || word1;
+    var sign = 1;
+    if ((rBefore === '-' || rBefore === '−') && !/[A-Za-z0-9]/.test(masked[rStart-2]||'')) sign = -1;
+    if (rBefore === '(' && (masked[rEnd] || '') === ')') sign = -1;
+    var unit = unitOfWord(wA, currency);
+    function rangeRaw(numStr, word){
+      var s = (sign < 0 ? '-' : '') + currency + numStr;
+      if (word) s += (word === '%' ? '%' : ' ' + word);
+      return s;
+    }
+    var rScale = function(w){ return (w === 'cent' || w === 'cents' || w === '¢') ? -2 : (SCALE_EXP[w] || 0); };
+    out.push(makeNum(text, rStart, rEnd, rangeRaw(m[2], wA), m[2],
+      parseFloat(digitsOf(m[2])), rScale(wA), unit, currency, sign));
+    out.push(makeNum(text, rStart, rEnd, rangeRaw(m[5], wB), m[5],
+      parseFloat(digitsOf(m[5])), rScale(wB), unit, currency, sign));
+    for (var i = rStart; i < rEnd; i++) chars[i] = ' ';
+  }
+  masked = chars.join('');
+
+  /* Spelled-out numbers: one-twenty + scale (optional currency word),
+     and one-twenty + percent / percentage points / bp. */
+  SPELLED_SCALE_RE.lastIndex = 0;
+  while ((m = SPELLED_SCALE_RE.exec(masked)) !== null){
+    var sStart = m.index, sEnd = sStart + m[0].length;
+    var val = SPELLED_VAL[m[1].toLowerCase()];
+    var scaleExp = 0;
+    if (m[2]) scaleExp = 2 + (m[3] ? SCALE_EXP[m[3].toLowerCase()] : 0);
+    else scaleExp = SCALE_EXP[m[4].toLowerCase()];
+    var sCur = m[5] ? CURRENCY_WORD[m[5].toLowerCase()] : '';
+    out.push(makeNum(text, sStart, sEnd, text.slice(sStart, sEnd), String(val), val,
+      scaleExp, sCur ? 'money' : 'count', sCur, 1));
+  }
+  SPELLED_PCT_RE.lastIndex = 0;
+  while ((m = SPELLED_PCT_RE.exec(masked)) !== null){
+    var pStart = m.index, pEnd = pStart + m[0].length;
+    var pVal = SPELLED_VAL[m[1].toLowerCase()];
+    var pWord = m[2].toLowerCase();
+    var pCents = (pWord === 'cent' || pWord === 'cents');
+    out.push(makeNum(text, pStart, pEnd, text.slice(pStart, pEnd), String(pVal), pVal,
+      pCents ? -2 : 0, unitOfWord(pWord, ''), '', 1));
+  }
+
+  /* Multiplier words and spelled zero. */
+  MULT_RE.lastIndex = 0;
+  while ((m = MULT_RE.exec(masked)) !== null){
+    var mVal = MULT_VAL[m[1].toLowerCase()];
+    out.push(makeNum(text, m.index, m.index + m[0].length, text.slice(m.index, m.index + m[0].length),
+      String(mVal), mVal, 0, 'multiple', '', 1));
+  }
+  ZERO_RE.lastIndex = 0;
+  while ((m = ZERO_RE.exec(masked)) !== null){
+    out.push(makeNum(text, m.index, m.index + m[0].length, text.slice(m.index, m.index + m[0].length),
+      '0', 0, 0, 'count', '', 1));
+  }
+
+  /* Ordinary digit numbers, with sign / parentheses / currency / multiple. */
   NUM_RE.lastIndex = 0;
   while ((m = NUM_RE.exec(masked)) !== null){
     var start = m.index, end = start + m[0].length;
+    while (start < end && masked[start] === ' ') start++;
     var before = masked[start-1] || '', after = masked[end] || '';
     if (/[A-Za-z]/.test(before)) continue;                 // Q3, H100, FY26
     if (/[A-Za-z]/.test(after)) continue;                  // 5G, 7nm
-    if (before === '-' && /\d/.test(masked[start-2]||'')) continue; // later date segment
-    if (after === '-' && /\d/.test(masked[end+1]||'')) continue;    // earlier date segment
-    var num = parseFloat(digitsOf(m[2]));
+    if (m[2] && /[0-9]/.test(before)) continue;            // later date/range segment: 2026-11
+    if (after === '-' && /\d/.test(masked[end+1]||'')) continue; // earlier date segment
+    var num = parseFloat(digitsOf(m[5]));
     if (isNaN(num)) continue;
-    var word = (m[3]||'').toLowerCase();
-    var scaleExp = SCALE_EXP[word] || 0;
-    var unit = 'count';
-    if (m[1]) unit = 'money';
-    if (word === '%' || word === 'percent') unit = 'percent';
-    if (word === 'bp' || word === 'bps' || word.indexOf('basis point') === 0) unit = 'bp';
-    var c = canonOf(m[2], scaleExp);
-    out.push({
-      raw: text.slice(start, end).trim().replace(/,+$/, ''), value: num * Math.pow(10, scaleExp), unit: unit,
-      scaleWord: word || '', currency: m[1] || '',
-      pos: start, groups: groupCount(m[2]),
-      digits: digitsOf(m[2]), sig: c.sig, exp: c.exp, zero: c.zero
-    });
+    var word = m[6] ? 'x' : (m[7]||'').toLowerCase();
+    var currency = '';
+    if (m[3]) currency = CURRENCY_WORD[m[3].toLowerCase()] || m[3].toUpperCase();
+    else if (m[4]) currency = CURRENCY_WORD[m[4].toLowerCase()] || m[4].toUpperCase();
+    else if (m[8]) currency = CURRENCY_WORD[m[8].toLowerCase()];
+    var isCents = (word === 'cent' || word === 'cents' || word === '¢' || word === 'c');
+    var scaleExp2 = isCents ? -2 : (SCALE_EXP[word] || 0);
+    var unit2 = unitOfWord(word, currency);
+    var sign2 = (m[2] === '-' || m[2] === '−') ? -1 : 1;
+    /* Parenthesised amount = negative in filing convention, but only when
+       it looks financial (currency, scale or unit present): "(5)" alone is
+       a list marker, not a negative. */
+    var parenNeg = !!(m[1] && m[9] && (currency || word));
+    if (parenNeg) sign2 = -1;
+    var raw = text.slice(start, end).trim().replace(/,+$/, '');
+    if (m[1] && !m[9]) raw = raw.replace(/^\(\s*/, '');
+    if (m[9] && !m[1]) raw = raw.replace(/\s*\)$/, '');
+    out.push(makeNum(text, start, end, raw, m[5], num, scaleExp2, unit2, currency, sign2));
   }
+
+  out.sort(function(a, b){ return a.pos - b.pos; });
   return out;
 }
 
-function unitCompat(a, b){ return a === b || a === 'count' || b === 'count'; }
+/* Comparison form: basis points become a "rate" dimension worth value/100,
+   so 50bp matches 0.5% and 0.5 percentage points, while percentage points
+   and percent stay incompatible with each other. */
+function normForm(n){
+  if (n.unit === 'bp') return { sig:n.sig, exp:n.exp - 2, dim:'rate' };
+  return { sig:n.sig, exp:n.exp, dim:n.unit };
+}
+function dimCompat(a, b){
+  /* v1.3.1: a bare/count number never green-matches percent/pp/rate —
+     "58.2" vs "58.2%" and "58 shares" vs "58%" are yellow, not ok. */
+  var rateDim = function(x){ return x === 'percent' || x === 'pp' || x === 'rate'; };
+  if ((a === 'count' && rateDim(b)) || (b === 'count' && rateDim(a))) return false;
+  if (a === b || a === 'count' || b === 'count') return true;
+  if (a === 'rate' && (b === 'percent' || b === 'pp')) return true;
+  if (b === 'rate' && (a === 'percent' || a === 'pp')) return true;
+  return false;
+}
+function currencyCompat(a, b){ return !a || !b || a === b; }
+function signCompat(d, s){ return d.zero || s.zero || d.sign === s.sign; }
+function valueOf(n){ return n.unit === 'bp' ? n.value / 100 : n.value; }
+function roundSig(v, digits){
+  if (!v) return 0;
+  var p = Math.pow(10, digits - 1 - Math.floor(Math.log10(Math.abs(v))));
+  return Math.round(v * p) / p;
+}
 
-/* Number reconciliation: compare sig+exp (the true value) first.
-   A magnitude error = same sig, same unit, different exp. */
+/* Number reconciliation: compare sig+exp (the true value), sign, currency
+   and unit dimension. A magnitude error = same sig, same dimension,
+   different exp. Sign and currency errors are red, like magnitude errors;
+   suspected rounding and unit mismatches are yellow. */
 function checkNumbers(draftNums, sourceNums){
   return draftNums.map(function(d){
-    var exact = null, unitOff = null, mag = null, magDiff = 0;
-    for (var i=0;i<sourceNums.length;i++){
-      var s = sourceNums[i];
-      if (s.sig === d.sig && s.exp === d.exp){
-        if (unitCompat(s.unit, d.unit)) { exact = s; break; }
-        if (!unitOff) unitOff = s;
+    var df = normForm(d);
+    var exact = null, mag = null, magDiff = 0, signErr = null, curErr = null,
+        rounding = null, unitOff = null;
+    for (var i = 0; i < sourceNums.length; i++){
+      var s = sourceNums[i], sf = normForm(s);
+      var sameVal = (sf.sig === df.sig && sf.exp === df.exp);
+      var dimOk = dimCompat(sf.dim, df.dim);
+      var curOk = currencyCompat(s.currency, d.currency);
+      var signOk = signCompat(d, s);
+      if ((sameVal && dimOk && curOk && signOk) || (d.zero && s.zero && curOk)) { exact = s; break; }
+      if (!d.zero && !s.zero && sf.sig === df.sig && sf.exp !== df.exp && dimOk && curOk && signOk){
+        var dfExp = Math.abs(sf.exp - df.exp);
+        if (!mag || dfExp < magDiff) { mag = s; magDiff = dfExp; }
       }
-      if (!d.zero && !s.zero && s.sig === d.sig && s.exp !== d.exp && unitCompat(s.unit, d.unit)){
-        var df = Math.abs(s.exp - d.exp);
-        if (!mag || df < magDiff) { mag = s; magDiff = df; }
+      if (sameVal && dimOk && curOk && !signOk && !signErr) signErr = s;
+      if (sameVal && dimOk && signOk && !curOk && !curErr) curErr = s;
+      if (sameVal && !dimOk && !unitOff) unitOff = s;
+      if (!rounding && dimOk && curOk && signOk && !sameVal &&
+          d.sig.length < s.sig.length && valueOf(d) !== valueOf(s) &&
+          Math.abs(roundSig(valueOf(s), d.sig.length) - valueOf(d)) <= Math.abs(valueOf(d)) * 1e-9){
+        rounding = s;
       }
     }
-    if (exact) return { d:d, status:'ok', match:exact, note:'Matches the source' };
+    if (exact){
+      var bpNote = (d.unit !== exact.unit && (d.unit === 'bp' || exact.unit === 'bp'))
+        ? 'Matches the source (basis points converted)' : 'Matches the source';
+      return { d:d, status:'ok', match:exact, note:bpNote };
+    }
     if (mag){
       var factor = Math.pow(10, magDiff).toLocaleString('en-US');
-      var dir = mag.exp > d.exp ? 'short' : 'over';
+      var dir = normForm(mag).exp > df.exp ? 'short' : 'over';
       return { d:d, status:'bad', match:mag,
         note:'Magnitude error: the source is ' + mag.raw + ' (' + magnitudeWords(mag.value) + '); the draft is ' + dir + ' by ×' + factor };
     }
-    if (unitOff) return { d:d, status:'warn', match:unitOff, note:'Same value, different unit: the source is ' + unitOff.raw };
+    if (signErr) return { d:d, status:'bad', match:signErr,
+      note:'Sign error: the source is ' + signErr.raw + '; the draft has the opposite sign' };
+    if (curErr) return { d:d, status:'bad', match:curErr,
+      note:'Currency error: the source is ' + curErr.raw + '; the draft uses a different currency' };
+    if (rounding) return { d:d, status:'warn', match:rounding,
+      note:'Suspected rounding: the source is ' + rounding.raw + '; the draft rounds it to ' + d.raw + '. Verify the rounding is acceptable.' };
+    if (unitOff) return { d:d, status:'warn', match:unitOff,
+      note: (d.unit === 'count' && (unitOff.unit === 'percent' || unitOff.unit === 'pp'))
+        ? 'Possible missing % sign or wrong unit: the source is ' + unitOff.raw
+        : 'Same value, different unit: the source is ' + unitOff.raw };
     return { d:d, status:'warn', match:null, note:'This number was not found in the source' };
   });
 }
@@ -324,9 +575,177 @@ function runCheck(draft, source, banText){
            bad:bad, warn:warn, totalNums:dNums.length, totalQuotes:quotes.length };
 }
 
+/* ---------- Export reports (v1.3): pure builders, no DOM, no network ----------
+   buildMarkdownReport(result, meta) / buildCsvReport(result) take the object
+   returned by runCheck. meta.date (Date or string) stamps the report; the
+   same stamp names the downloaded files via exportFilename. */
+var TOOL_VERSION = 'v1.3.2';
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function formatStamp(date){
+  if (typeof date === 'string') return date;
+  var d = date || new Date();
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+         ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+}
+function exportFilename(ext, date){
+  var d = (date instanceof Date) ? date : new Date();
+  return 'digital-sentry-report-' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) +
+         '-' + pad2(d.getHours()) + pad2(d.getMinutes()) + '.' + ext;
+}
+function severityLabel(status){
+  return status === 'bad' ? 'Red (error)' : status === 'warn' ? 'Yellow (check)' : 'Green (pass)';
+}
+function severityWord(status){
+  return status === 'bad' ? 'red' : status === 'warn' ? 'yellow' : 'green';
+}
+function reportCounts(result){
+  var nums = result.numResults || [], quotes = result.quoteResults || [];
+  var style = result.style || { issues:[], dashes:0 };
+  function count(list, st){ return list.filter(function(r){ return r.status === st; }).length; }
+  var bad = (typeof result.bad === 'number') ? result.bad
+    : count(nums,'bad') + count(quotes,'bad') + count(style.issues || [],'bad');
+  var warn = (typeof result.warn === 'number') ? result.warn
+    : count(nums,'warn') + count(quotes,'warn') + count(style.issues || [],'warn');
+  return { nums:nums, quotes:quotes, style:style, bad:bad, warn:warn,
+           green: count(nums,'ok') + count(quotes,'ok'),
+           totalNums: (typeof result.totalNums === 'number') ? result.totalNums : nums.length,
+           totalQuotes: (typeof result.totalQuotes === 'number') ? result.totalQuotes : quotes.length };
+}
+function verdictLine(c){
+  if (c.bad > 0) return 'Red light: ' + c.bad + (c.bad > 1 ? ' errors' : ' error') + ' found. Do not post yet.';
+  if (c.warn > 0) return 'Yellow light: ' + c.warn + (c.warn > 1 ? ' items' : ' item') + ' to verify. Check them before posting.';
+  if (c.totalNums === 0 && c.totalQuotes === 0)
+    return 'Grey light: no checkable numbers or quotes were extracted, so there was nothing to reconcile in this draft. Do not mistake "nothing checked" for "passed".';
+  return 'Green light: numbers, quotes and style all pass. Good to post.';
+}
+function mdCell(s){
+  return String(s == null ? '' : s).replace(/\r?\n/g, '<br>').replace(/\|/g, '\\|');
+}
+function numberNote(x){
+  var note = x.note || '';
+  if (x.match && x.match.ctx) note += (note && !/[.!?]$/.test(note) ? '. ' : ' ') + 'Source context: ' + x.match.ctx;
+  return note;
+}
+function quoteSource(x){
+  if (x.sourceSentence) return x.sourceSentence;
+  return x.status === 'ok' ? x.q.raw : '';
+}
+function buildMarkdownReport(result, meta){
+  meta = meta || {};
+  var c = reportCounts(result);
+  var lines = [];
+  lines.push('# Digital Sentry — Draft Reconciliation Report');
+  lines.push('');
+  lines.push('- Tool: Digital Sentry ' + TOOL_VERSION + ' (MiaoBuilds No.001, KWSSZ-9C1E)');
+  lines.push('- Generated: ' + formatStamp(meta.date));
+  lines.push('- Generated locally — nothing was uploaded.');
+  lines.push('');
+  lines.push('## Verdict');
+  lines.push('');
+  lines.push('**' + verdictLine(c) + '**');
+  lines.push('');
+  lines.push('| Severity | Count |');
+  lines.push('| --- | ---: |');
+  lines.push('| Red (errors) | ' + c.bad + ' |');
+  lines.push('| Yellow (to verify) | ' + c.warn + ' |');
+  lines.push('| Green (passing numbers and quotes) | ' + c.green + ' |');
+  lines.push('| Numbers checked | ' + c.totalNums + ' |');
+  lines.push('| Quotes checked | ' + c.totalQuotes + ' |');
+  lines.push('| Em dashes | ' + (c.style.dashes || 0) + ' |');
+  lines.push('');
+  lines.push('## Numbers (' + c.nums.length + ')');
+  lines.push('');
+  if (!c.nums.length) lines.push('_No numbers were extracted from the draft._');
+  else {
+    lines.push('| # | Severity | Draft | Source | Note |');
+    lines.push('| ---: | --- | --- | --- | --- |');
+    c.nums.forEach(function(x, i){
+      lines.push('| ' + (i + 1) + ' | ' + severityLabel(x.status) + ' | ' + mdCell(x.d.raw) +
+                 ' | ' + mdCell(x.match ? x.match.raw : '—') + ' | ' + mdCell(numberNote(x)) + ' |');
+    });
+  }
+  lines.push('');
+  lines.push('## Quotes (' + c.quotes.length + ')');
+  lines.push('');
+  if (!c.quotes.length) lines.push('_No quoted passages were extracted from the draft._');
+  else {
+    lines.push('| # | Severity | Draft quote | Source | Note |');
+    lines.push('| ---: | --- | --- | --- | --- |');
+    c.quotes.forEach(function(x, i){
+      lines.push('| ' + (i + 1) + ' | ' + severityLabel(x.status) + ' | ' + mdCell(x.q.raw) +
+                 ' | ' + mdCell(quoteSource(x) || '—') + ' | ' + mdCell(x.note) + ' |');
+    });
+  }
+  lines.push('');
+  lines.push('## Style watch');
+  lines.push('');
+  var issues = c.style.issues || [];
+  if (!issues.length) lines.push('Clean — no em dashes, no banned phrases.');
+  else {
+    lines.push('| Severity | Issue | Context |');
+    lines.push('| --- | --- | --- |');
+    issues.forEach(function(x){
+      lines.push('| ' + severityLabel(x.status) + ' | ' + mdCell(x.text) +
+                 ' | ' + mdCell(x.ctx ? '…' + x.ctx + '…' : '—') + ' |');
+    });
+  }
+  lines.push('');
+  lines.push('---');
+  lines.push('Digital Sentry ' + TOOL_VERSION + ' · KWSSZ-9C1E · Generated locally — nothing was uploaded.');
+  lines.push('');
+  return lines.join('\n');
+}
+function csvCell(s){
+  s = String(s == null ? '' : s);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;   /* formula-injection guard */
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function buildCsvReport(result){
+  var c = reportCounts(result);
+  var rows = [['type','severity','draft','source','note']];
+  c.nums.forEach(function(x){
+    rows.push(['number', severityWord(x.status), x.d.raw, x.match ? x.match.raw : '', numberNote(x)]);
+  });
+  c.quotes.forEach(function(x){
+    rows.push(['quote', severityWord(x.status), x.q.raw, quoteSource(x), x.note || '']);
+  });
+  var issues = c.style.issues || [];
+  if (!issues.length) rows.push(['style', 'green', '', '', 'Clean — no em dashes, no banned phrases']);
+  else issues.forEach(function(x){
+    rows.push(['style', severityWord(x.status), x.text, '', x.ctx || '']);
+  });
+  return rows.map(function(r){ return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+}
+
 /* ---------- DOM wiring (browser only) ---------- */
 if (typeof document !== 'undefined'){
   var $ = function(id){ return document.getElementById(id); };
+  var lastResult = null, lastMeta = null;
+  function setExportStatus(msg){ $('exportStatus').textContent = msg; }
+  function downloadFile(filename, text, type){
+    var blob = new Blob([text], { type:type });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+  }
+  function fallbackCopy(text, done){
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var okCopy = false;
+    try { okCopy = document.execCommand('copy'); } catch(e){ okCopy = false; }
+    ta.remove(); done(okCopy);
+  }
+  function copyText(text, done){
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(
+        function(){ done(true); },
+        function(){ fallbackCopy(text, done); });
+    } else fallbackCopy(text, done);
+  }
   function esc(s){ return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function pill(st, txt){
     return '<span class="pill ' + st + '">' + (txt || (st==='ok'?'Pass':st==='bad'?'Error':'Check')) + '</span>';
@@ -356,7 +775,7 @@ if (typeof document !== 'undefined'){
       r.numResults.forEach(function(x){
         html += '<tr><td class="mono">' + esc(x.d.raw) + '</td><td>' + esc(magnitudeWords(x.d.value)) +
           ' · ' + x.d.groups + (x.d.groups === 1 ? ' three-digit group' : ' three-digit groups') + '</td><td>' + pill(x.status) + '<br><span class="hint">' + esc(x.note) + '</span></td>' +
-          '<td class="mono">' + (x.match ? esc(x.match.raw) : '—') + '</td></tr>';
+          '<td class="mono">' + (x.match ? esc(x.match.raw) + (x.match.ctx ? '<br><span class="hint">' + esc(x.match.ctx) + '</span>' : '') : '—') + '</td></tr>';
       });
       html += '</table>';
     }
@@ -380,7 +799,19 @@ if (typeof document !== 'undefined'){
     html += '</section>';
 
     $('report').innerHTML = html;
-    $('report').scrollIntoView({ behavior:'smooth', block:'start' });
+    if (draft.trim() && source.trim()){
+      lastResult = r; lastMeta = { date:new Date() };
+      $('exportBar').hidden = false;
+      setExportStatus('');
+      $('printHead').innerHTML = 'Digital Sentry ' + TOOL_VERSION + ' (MiaoBuilds No.001, KWSSZ-9C1E) · ' +
+        esc(formatStamp(lastMeta.date)) + '<br>Generated locally — nothing was uploaded.';
+      $('exportBar').scrollIntoView({ behavior:'smooth', block:'start' });
+    } else {
+      lastResult = null; lastMeta = null;
+      $('exportBar').hidden = true;
+      $('printHead').innerHTML = '';
+      $('report').scrollIntoView({ behavior:'smooth', block:'start' });
+    }
   });
 
   $('demoBtn').addEventListener('click', function(){
@@ -390,10 +821,36 @@ if (typeof document !== 'undefined'){
   });
   $('clearBtn').addEventListener('click', function(){
     $('draft').value = ''; $('source').value = ''; $('report').innerHTML = '';
+    lastResult = null; lastMeta = null;
+    $('exportBar').hidden = true; $('printHead').innerHTML = ''; setExportStatus('');
   });
+  $('copyMdBtn').addEventListener('click', function(){
+    if (!lastResult) return;
+    copyText(buildMarkdownReport(lastResult, lastMeta), function(okCopy){
+      setExportStatus(okCopy ? 'Markdown copied to clipboard.' : 'Copy failed — use Download .md instead.');
+    });
+  });
+  $('dlMdBtn').addEventListener('click', function(){
+    if (!lastResult) return;
+    downloadFile(exportFilename('md', lastMeta.date),
+                 buildMarkdownReport(lastResult, lastMeta), 'text/markdown;charset=utf-8');
+    setExportStatus('Markdown report downloaded.');
+  });
+  $('dlCsvBtn').addEventListener('click', function(){
+    if (!lastResult) return;
+    /* BOM so spreadsheet apps read the UTF-8 (currencies, dashes) correctly */
+    downloadFile(exportFilename('csv', lastMeta.date),
+                 '\uFEFF' + buildCsvReport(lastResult), 'text/csv;charset=utf-8');
+    setExportStatus('CSV downloaded.');
+  });
+  $('printBtn').addEventListener('click', function(){
+    if (!lastResult) return;
+    window.print();
+  });
+  console.log('Digital Sentry v1.3.2 · MiaoBuilds · English edition of KWSSZ-9C1E');
 }
 /* Node test export */
-if (typeof module !== 'undefined'){ module.exports = { runCheck:runCheck, extractNumbers:extractNumbers, magnitudeWords:magnitudeWords, checkQuotes:checkQuotes, checkStyle:checkStyle }; }
+if (typeof module !== 'undefined'){ module.exports = { runCheck:runCheck, extractNumbers:extractNumbers, checkNumbers:checkNumbers, magnitudeWords:magnitudeWords, checkQuotes:checkQuotes, checkStyle:checkStyle, buildMarkdownReport:buildMarkdownReport, buildCsvReport:buildCsvReport, exportFilename:exportFilename }; }
 </script>
 </body>
 </html>
