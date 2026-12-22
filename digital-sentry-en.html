@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Digital Sentry v1.3.2 (English edition) · MiaoBuilds · English edition of 数字哨兵 (器谱 No.001, KWSSZ-9C1E, first released 2026-11-17; v1.2 false-green fixes 2026-12-12; v1.3 export reports 2026-12-16; v1.3.1 audit fixes 2026-12-19; v1.3.2 unit-crosstalk fix 2026-12-19) -->
+<!-- Digital Sentry v1.3.3 (English edition) · MiaoBuilds · English edition of the original No.001 tool (KWSSZ-9C1E, first released 2026-11-17; v1.2 false-green fixes 2026-12-12; v1.3 export reports 2026-12-16; v1.3.1 audit fixes 2026-12-19; v1.3.2 unit-crosstalk fix 2026-12-19) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -114,7 +114,7 @@
     <button id="checkBtn">Run check</button>
     <button class="ghost" id="demoBtn">Load the accident case ($250B → $250M)</button>
     <button class="ghost" id="clearBtn">Clear</button>
-    <span class="hint">v1.3.2 works on pasted text only; it does not fetch URLs. Numbers, quotes and style must all pass for a green light. If nothing checkable is extracted, you get a grey light instead of a pass.</span>
+    <span class="hint">v1.3.3 works on pasted text only; it does not fetch URLs. Numbers, quotes and style must all pass for a green light. If nothing checkable is extracted, you get a grey light instead of a pass.</span>
   </div>
 
   <details>
@@ -142,17 +142,17 @@ The real question is
 
   <footer>
     MiaoBuilds · Building small tools with AI, in public<br>
-    Digital Sentry v1.3.2 · A single local file · No network · No upload<br>
-    <a href="https://github.com/MiaoBuilds/digital-sentry/releases/download/v1.3.2/digital-sentry-en.html" style="color:#0f3d3e;">Download this file</a> · <a href="https://github.com/MiaoBuilds/digital-sentry" style="color:#0f3d3e;">View on GitHub</a>
+    Digital Sentry v1.3.3 · A single local file · No network · No upload<br>
+    <a href="https://github.com/MiaoBuilds/digital-sentry/releases/download/v1.3.3/digital-sentry-en.html" style="color:#0f3d3e;">Download this file</a> · <a href="https://github.com/MiaoBuilds/digital-sentry" style="color:#0f3d3e;">View on GitHub</a>
   </footer>
 </main>
 
 <script>
 'use strict';
 /* ---------- Pure logic: no DOM dependency, directly testable in Node ---------- */
-/* origin: KWSSZ-9C1E · English edition of 数字哨兵 · MiaoBuilds · v1.2 false-green fixes 2026-12-12 · v1.3 export reports 2026-12-16 · v1.3.1 audit fixes 2026-12-19 */
+/* origin: KWSSZ-9C1E · English edition of the original tool · MiaoBuilds · v1.2 false-green fixes 2026-12-12 · v1.3 export reports 2026-12-16 · v1.3.1 audit fixes 2026-12-19 */
 
-var SCALE_EXP = { trillion:12, billion:9, million:6, thousand:3, hundred:2, bn:9, mn:6, b:9, m:6, k:3, '亿':8, '万':4 };
+var SCALE_EXP = { trillion:12, billion:9, million:6, thousand:3, hundred:2, bn:9, mn:6, b:9, m:6, k:3, '\u4ebf':8, '\u4e07':4 };
 
 function digitsOf(s){ return s.replace(/[,\s]/g,''); }
 
@@ -179,7 +179,7 @@ function groupCount(raw){
 }
 
 /* Canonical form: significant digits sig + decimal exponent exp (v1.1).
-   2500亿 and 2.5亿 share the same sig but differ in exp, so a magnitude
+   2500 yi and 2.5 yi share the same sig but differ in exp, so a magnitude
    error is a direct exponent comparison instead of string matching. */
 function canonOf(numStr, scaleExp){
   var parts = digitsOf(numStr).split('.');
@@ -221,7 +221,7 @@ function maskNonNumbers(text){
    or count number never green-matches a percent; multiplier words (doubled,
    tripled, halved, twofold, twice) and spelled zero are extracted.
    Still skipped: identifiers glued to letters (Q3 / H100 / FY26 / 5G / 7nm)
-   and date segments. Scale words include the Chinese 亿/万. */
+   and date segments. Scale words include the Chinese yi/wan units. */
 var CURRENCY_WORD = { dollar:'$', dollars:'$', euro:'€', euros:'€', pound:'£', pounds:'£',
                       yuan:'¥', yen:'¥', usd:'$', eur:'€', gbp:'£', cny:'¥', jpy:'¥',
                       'us$':'$', 'hk$':'HK$', 'nt$':'NT$', 'a$':'A$', 'c$':'C$', 's$':'S$', 'nz$':'NZ$',
@@ -229,7 +229,7 @@ var CURRENCY_WORD = { dollar:'$', dollars:'$', euro:'€', euros:'€', pound:'�
                       inr:'₹', krw:'₩', chf:'CHF', brl:'R$', mxn:'MX$', zar:'ZAR',
                       sek:'SEK', nok:'NOK', dkk:'DKK', pln:'zł', thb:'฿', idr:'Rp',
                       myr:'RM', php:'₱', rub:'₽', 'try':'₺', aed:'AED', ils:'₪' };
-var UNIT_WORDS = 'percentage points?|basis points?|billion|trillion|million|thousand|percent|cents?|bn|mn|bps|bp|pp|%|¢|[BMK]|亿|万';
+var UNIT_WORDS = 'percentage points?|basis points?|billion|trillion|million|thousand|percent|cents?|bn|mn|bps|bp|pp|%|¢|[BMK]|\u4ebf|\u4e07';
 
 function unitOfWord(word, currency){
   if (word === '%' || word === 'percent') return 'percent';
@@ -254,7 +254,7 @@ function makeNum(text, start, end, raw, numStr, numVal, scaleExp, unit, currency
 }
 
 var RANGE_RE = new RegExp('((?:[A-Z]{1,3}\\$|\\$|€|£|¥|₹|₩|USD|EUR|GBP|CNY|JPY|HKD|TWD|AUD|CAD|SGD|NZD|INR|KRW|CHF|BRL|MXN|ZAR|SEK|NOK|DKK|PLN|THB|IDR|MYR|PHP|RUB|TRY|AED|ILS))?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(' + UNIT_WORDS + ')?(?:\\s*[-–—~]\\s*|\\s+to\\s+)((?:[A-Z]{1,3}\\$|\\$|€|£|¥|₹|₩|USD|EUR|GBP|CNY|JPY|HKD|TWD|AUD|CAD|SGD|NZD|INR|KRW|CHF|BRL|MXN|ZAR|SEK|NOK|DKK|PLN|THB|IDR|MYR|PHP|RUB|TRY|AED|ILS))?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(' + UNIT_WORDS + ')?(?![\\w])', 'gi');
-var NUM_RE = /(\()?\s*(?:(-|\+|−)([A-Z]{1,3}\$|\$|€|£|¥|₹|₩)?|([A-Z]{1,3}\$|\$|€|£|¥|₹|₩|USD|EUR|GBP|CNY|JPY|HKD|TWD|AUD|CAD|SGD|NZD|INR|KRW|CHF|BRL|MXN|ZAR|SEK|NOK|DKK|PLN|THB|IDR|MYR|PHP|RUB|TRY|AED|ILS)\s*)?(\d[\d,]*(?:\.\d+)?)(x(?![\w]))?\s*(percentage points?|basis points?|billion|trillion|million|thousand|percent|cents?|bn|mn|bps|bp|pp|%|¢|c(?![A-Za-z])|[BMK]|亿|万)?\s*(dollars?|euros?|pounds?|yuan|yen)?(\))?(?![\w])/gi;
+var NUM_RE = /(\()?\s*(?:(-|\+|−)([A-Z]{1,3}\$|\$|€|£|¥|₹|₩)?|([A-Z]{1,3}\$|\$|€|£|¥|₹|₩|USD|EUR|GBP|CNY|JPY|HKD|TWD|AUD|CAD|SGD|NZD|INR|KRW|CHF|BRL|MXN|ZAR|SEK|NOK|DKK|PLN|THB|IDR|MYR|PHP|RUB|TRY|AED|ILS)\s*)?(\d[\d,]*(?:\.\d+)?)(x(?![\w]))?\s*(percentage points?|basis points?|billion|trillion|million|thousand|percent|cents?|bn|mn|bps|bp|pp|%|¢|c(?![A-Za-z])|[BMK]|\u4ebf|\u4e07)?\s*(dollars?|euros?|pounds?|yuan|yen)?(\))?(?![\w])/gi;
 var SPELLED_VAL = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10,
   eleven:11, twelve:12, thirteen:13, fourteen:14, fifteen:15, sixteen:16, seventeen:17,
   eighteen:18, nineteen:19, twenty:20 };
@@ -479,7 +479,7 @@ function extractQuotes(text){
   while ((m = re.exec(text)) !== null) out.push({ raw:m[1], pos:m.index });
   var re2 = /“([^”]{8,})”/g;
   while ((m = re2.exec(text)) !== null) out.push({ raw:m[1], pos:m.index });
-  var re3 = /「([^」]{8,})」/g;
+  var re3 = /\u300c([^\u300d]{8,})\u300d/g;
   while ((m = re3.exec(text)) !== null) out.push({ raw:m[1], pos:m.index });
   /* English single quotes (v1.1): only clean boundaries, so apostrophes
      in contractions like don't are not mistaken for quote marks */
@@ -527,7 +527,7 @@ function checkQuotes(draftQuotes, sourceText){
     });
     if (!best || bestScore < 0.3)
       return { q:q, status:'warn', note:'No similar sentence found in the source. Check the attribution.' };
-    var bestClean = normText(best).replace(/^["'“”「」]+/, '').replace(/["'“”「」]+$/, '');
+    var bestClean = normText(best).replace(/^["'“”\u300c\u300d]+/, '').replace(/["'“”\u300c\u300d]+$/, '');
     var diff = wordDiff(qn, bestClean);
     return { q:q, status:'bad', note:'Differs word by word from the closest source sentence', diff:diff, sourceSentence: bestClean };
   });
@@ -579,7 +579,7 @@ function runCheck(draft, source, banText){
    buildMarkdownReport(result, meta) / buildCsvReport(result) take the object
    returned by runCheck. meta.date (Date or string) stamps the report; the
    same stamp names the downloaded files via exportFilename. */
-var TOOL_VERSION = 'v1.3.2';
+var TOOL_VERSION = 'v1.3.3';
 function pad2(n){ return (n < 10 ? '0' : '') + n; }
 function formatStamp(date){
   if (typeof date === 'string') return date;
@@ -847,7 +847,7 @@ if (typeof document !== 'undefined'){
     if (!lastResult) return;
     window.print();
   });
-  console.log('Digital Sentry v1.3.2 · MiaoBuilds · English edition of KWSSZ-9C1E');
+  console.log('Digital Sentry v1.3.3 · MiaoBuilds · English edition of KWSSZ-9C1E');
 }
 /* Node test export */
 if (typeof module !== 'undefined'){ module.exports = { runCheck:runCheck, extractNumbers:extractNumbers, checkNumbers:checkNumbers, magnitudeWords:magnitudeWords, checkQuotes:checkQuotes, checkStyle:checkStyle, buildMarkdownReport:buildMarkdownReport, buildCsvReport:buildCsvReport, exportFilename:exportFilename }; }
