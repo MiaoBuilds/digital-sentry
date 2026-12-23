@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Digital Sentry v1.3.3 (English edition) · MiaoBuilds · English edition of the original No.001 tool (KWSSZ-9C1E, first released 2026-11-17; v1.2 false-green fixes 2026-12-12; v1.3 export reports 2026-12-16; v1.3.1 audit fixes 2026-12-19; v1.3.2 unit-crosstalk fix 2026-12-19) -->
+<!-- Digital Sentry v1.4.0 (English edition) · MiaoBuilds · English edition of the original No.001 tool (KWSSZ-9C1E, first released 2026-11-17; v1.2 false-green fixes 2026-12-12; v1.3 export reports 2026-12-16; v1.3.1 audit fixes 2026-12-19; v1.3.2 unit-crosstalk fix 2026-12-19; v1.3.3 source cleanup 2026-12-22; v1.4.0 neighbour-context downgrade 2026-12-23) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -114,7 +114,7 @@
     <button id="checkBtn">Run check</button>
     <button class="ghost" id="demoBtn">Load the accident case ($250B → $250M)</button>
     <button class="ghost" id="clearBtn">Clear</button>
-    <span class="hint">v1.3.3 works on pasted text only; it does not fetch URLs. Numbers, quotes and style must all pass for a green light. If nothing checkable is extracted, you get a grey light instead of a pass.</span>
+    <span class="hint">v1.4.0 works on pasted text only; it does not fetch URLs. Numbers, quotes and style must all pass for a green light. A value found in the source under a different label (GAAP vs non-GAAP, guidance vs actual, another metric or period) is yellow, not green. If nothing checkable is extracted, you get a grey light instead of a pass.</span>
   </div>
 
   <details>
@@ -142,8 +142,8 @@ The real question is
 
   <footer>
     MiaoBuilds · Building small tools with AI, in public<br>
-    Digital Sentry v1.3.3 · A single local file · No network · No upload<br>
-    <a href="https://github.com/MiaoBuilds/digital-sentry/releases/download/v1.3.3/digital-sentry-en.html" style="color:#0f3d3e;">Download this file</a> · <a href="https://github.com/MiaoBuilds/digital-sentry" style="color:#0f3d3e;">View on GitHub</a>
+    Digital Sentry v1.4.0 · A single local file · No network · No upload<br>
+    <a href="https://github.com/MiaoBuilds/digital-sentry/releases/download/v1.4.0/digital-sentry-en.html" style="color:#0f3d3e;">Download this file</a> · <a href="https://github.com/MiaoBuilds/digital-sentry" style="color:#0f3d3e;">View on GitHub</a>
   </footer>
 </main>
 
@@ -251,6 +251,159 @@ function makeNum(text, start, end, raw, numStr, numVal, scaleExp, unit, currency
     currency: currency || '', sign: sign, pos: start, end: end,
     groups: groupCount(numStr), digits: digitsOf(numStr),
     sig: c.sig, exp: c.exp, zero: c.zero, ctx: ctxOf(text, start, end) };
+}
+
+
+/* Neighbour-context tags (v1.4.0): a value that exact-matches the source is
+   only green if its nearest labels agree. Each number carries, per tag
+   group, the nearest label inside its sentence (preceding preferred;
+   following labels pay a distance penalty; 90-char cap). checkNumbers
+   tries every exact source occurrence and keeps the fewest conflicts
+   (best match); a remaining conflict downgrades ok -> warn, never red.
+   One-sided labels never downgrade: vocabulary gaps miss, they do not
+   false-alarm. Synonyms normalise to one canonical label per group. */
+var CTX_GROUPS = {
+  basis: { 'non-gaap': ['non-gaap', 'non gaap', 'adjusted'], 'gaap': ['gaap'] },
+  metric: {
+    'revenue': ['net sales', 'revenue', 'sales', 'top line'],
+    'profit': ['net income', 'net profit', 'profit', 'bottom line'],
+    'operating-income': ['operating income', 'operating profit'],
+    'eps': ['earnings per share', 'per-share earnings', 'eps'],
+    'dividend': ['dividend per share', 'dividend'],
+    'gross-margin': ['gross margin'], 'operating-margin': ['operating margin'],
+    'margin': ['margin'],
+    'share-count': ['shares outstanding', 'share count', 'shares'],
+    'cash-flow': ['operating cash flow', 'free cash flow', 'cash flow']
+  },
+  direction: {
+    'up': ['rose', 'rise', 'rises', 'rising', 'grew', 'grow', 'growth', 'increased',
+           'increase', 'climbed', 'jumped', 'surged', 'expanded', 'expansion', 'higher', 'up'],
+    'down': ['fell', 'fall', 'falls', 'falling', 'declined', 'decline', 'decreased',
+             'decrease', 'dropped', 'slipped', 'shrank', 'contracted', 'contraction', 'lower', 'down']
+  },
+  vsEstimates: {
+    'beat': ['beat', 'beats', 'topped', 'exceeded', 'above estimates', 'above expectations'],
+    'miss': ['missed', 'miss', 'below estimates', 'below expectations', 'fell short']
+  },
+  periodBasis: {
+    'yoy': ['year over year', 'year-over-year', 'yoy', 'from a year ago'],
+    'qoq': ['quarter over quarter', 'quarter-over-quarter', 'qoq', 'sequentially', 'sequential']
+  },
+  segment: (function(){
+    var o = {};
+    ['cloud','advertising','iphone','services','hardware','software','subscriptions',
+     'americas','europe','japan','india','automotive','gaming','wearables',
+     'data center','datacenter','asia'].forEach(function(x){ o[x] = [x]; });
+    o['china'] = ['greater china', 'china'];
+    return o;
+  })(),
+  guidance: {
+    'guided': ['guidance', 'guided', 'expects', 'expected', 'outlook', 'forecast',
+               'sees', 'projects', 'anticipates'],
+    'actual': ['reported', 'actual', 'came in', 'posted', 'recorded', 'delivered']
+  },
+  shareBasis: { 'diluted': ['diluted'], 'basic': ['basic'] }
+};
+var CTX_COMPAT = { 'margin|gross-margin':1, 'margin|operating-margin':1 };
+var CTX_GROUP_LABEL = { basis:'basis', metric:'metric', direction:'direction',
+  vsEstimates:'vs estimates', periodBasis:'period basis', segment:'segment',
+  guidance:'guidance vs actual', shareBasis:'share basis', quarter:'quarter',
+  fiscalYear:'fiscal year' };
+var CTX_VALUE_LABEL = { 'non-gaap':'non-GAAP', 'gaap':'GAAP', 'eps':'EPS',
+  'yoy':'year over year', 'qoq':'quarter over quarter' };
+function ctxValueLabel(v){
+  if (CTX_VALUE_LABEL[v]) return CTX_VALUE_LABEL[v];
+  if (/^q[1-4]$/.test(v)) return v.toUpperCase();
+  if (/^fy\d{4}$/.test(v)) return 'FY' + v.slice(2);
+  return v.replace(/-/g, ' ');
+}
+function ctxCompatible(a, b){
+  return a === b || CTX_COMPAT[a + '|' + b] || CTX_COMPAT[b + '|' + a];
+}
+function ctxEsc(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+/* All label occurrences in text, per group; longest phrase wins on overlap. */
+function ctxTagsIn(text){
+  var low = text.toLowerCase(), out = {};
+  Object.keys(CTX_GROUPS).forEach(function(group){
+    var hits = [], canon = CTX_GROUPS[group];
+    Object.keys(canon).forEach(function(c){
+      canon[c].forEach(function(ph){
+        var re = new RegExp('\\b' + ctxEsc(ph) + '\\b', 'g'), m;
+        while ((m = re.exec(low)) !== null)
+          hits.push({ canon:c, start:m.index, end:m.index + m[0].length });
+      });
+    });
+    hits.sort(function(a, b){ return (b.end - b.start) - (a.end - a.start); });
+    var kept = [];
+    hits.forEach(function(h){
+      var overlap = kept.some(function(k){ return h.start < k.end && k.start < h.end; });
+      if (!overlap) kept.push(h);
+    });
+    out[group] = kept;
+  });
+  /* Period labels are regex-derived: Q3/FY26 digits are skipped by the
+     extractor itself, so the context rule reads them from the sentence. */
+  var q = [], y = [], m;
+  var qre = /\bq([1-4])\b|\b([1-4])q\b|\b(first|second|third|fourth)[ -]quarter\b/g;
+  var qmap = { first:1, second:2, third:3, fourth:4 };
+  while ((m = qre.exec(low)) !== null)
+    q.push({ canon:'q' + (m[1] || m[2] || qmap[m[3]]), start:m.index, end:m.index + m[0].length });
+  var yre = /\b(?:fy|fiscal(?: year)?)\s?'?(\d{2,4})\b/g;
+  while ((m = yre.exec(low)) !== null){
+    var yr = +m[1]; if (yr < 100) yr += 2000;
+    y.push({ canon:'fy' + yr, start:m.index, end:m.index + m[0].length });
+  }
+  out.quarter = q; out.fiscalYear = y;
+  return out;
+}
+function ctxSentenceSpan(text, pos){
+  var a = 0, b = text.length, i, ch;
+  for (i = pos - 1; i >= 0; i--){
+    ch = text[i];
+    if ('.;\n'.indexOf(ch) !== -1 &&
+        !(/\d/.test(text[i - 1] || '') && /\d/.test(text[i + 1] || ''))){ a = i + 1; break; }
+  }
+  for (i = pos; i < text.length; i++){
+    ch = text[i];
+    if ('.;\n'.indexOf(ch) !== -1 &&
+        !(/\d/.test(text[i - 1] || '') && /\d/.test(text[i + 1] || ''))){ b = i; break; }
+  }
+  /* Clause narrowing: ", and/but/while" starts a new clause, so a label
+     from the previous clause (e.g. "dividend is $72, and Q1 guidance is
+     $38.7 billion") does not claim the next clause's number. */
+  var clauseRe = /,\s+(?:and|but|while)\s+/g, cm;
+  var sent = text.slice(a, b);
+  while ((cm = clauseRe.exec(sent)) !== null){
+    var cs = a + cm.index, ce = cs + cm[0].length;
+    if (ce <= pos) a = ce;
+    else if (cs >= pos && cs < b) { b = cs; break; }
+  }
+  return [a, b];
+}
+/* Nearest label per group for the number at [pos,end) in text. */
+function contextTags(text, pos, end){
+  var span = ctxSentenceSpan(text, pos), a = span[0], b = span[1];
+  var tags = ctxTagsIn(text.slice(a, b)), out = {};
+  Object.keys(tags).forEach(function(group){
+    var best = null, bestDist = 1e9;
+    tags[group].forEach(function(h){
+      var hs = h.start + a, he = h.end + a;
+      var dist = he <= pos ? pos - he : hs >= end ? hs - end + 20 : 0;
+      if (dist < bestDist){ bestDist = dist; best = h.canon; }
+    });
+    if (best && bestDist <= 90) out[group] = best;
+  });
+  return out;
+}
+/* Conflicting groups between draft and source labels (both sides tagged). */
+function contextConflicts(dTags, sTags){
+  var out = [];
+  if (!dTags || !sTags) return out;
+  Object.keys(dTags).forEach(function(g){
+    if (sTags[g] && !ctxCompatible(dTags[g], sTags[g]))
+      out.push({ group:g, draft:dTags[g], source:sTags[g] });
+  });
+  return out;
 }
 
 var RANGE_RE = new RegExp('((?:[A-Z]{1,3}\\$|\\$|€|£|¥|₹|₩|USD|EUR|GBP|CNY|JPY|HKD|TWD|AUD|CAD|SGD|NZD|INR|KRW|CHF|BRL|MXN|ZAR|SEK|NOK|DKK|PLN|THB|IDR|MYR|PHP|RUB|TRY|AED|ILS))?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(' + UNIT_WORDS + ')?(?:\\s*[-–—~]\\s*|\\s+to\\s+)((?:[A-Z]{1,3}\\$|\\$|€|£|¥|₹|₩|USD|EUR|GBP|CNY|JPY|HKD|TWD|AUD|CAD|SGD|NZD|INR|KRW|CHF|BRL|MXN|ZAR|SEK|NOK|DKK|PLN|THB|IDR|MYR|PHP|RUB|TRY|AED|ILS))?\\s*(\\d[\\d,]*(?:\\.\\d+)?)\\s*(' + UNIT_WORDS + ')?(?![\\w])', 'gi');
@@ -387,6 +540,7 @@ function extractNumbers(text){
   }
 
   out.sort(function(a, b){ return a.pos - b.pos; });
+  out.forEach(function(n){ n.tags = contextTags(text, n.pos, n.end); });
   return out;
 }
 
@@ -423,7 +577,7 @@ function roundSig(v, digits){
 function checkNumbers(draftNums, sourceNums){
   return draftNums.map(function(d){
     var df = normForm(d);
-    var exact = null, mag = null, magDiff = 0, signErr = null, curErr = null,
+    var exact = null, exacts = [], mag = null, magDiff = 0, signErr = null, curErr = null,
         rounding = null, unitOff = null;
     for (var i = 0; i < sourceNums.length; i++){
       var s = sourceNums[i], sf = normForm(s);
@@ -431,7 +585,7 @@ function checkNumbers(draftNums, sourceNums){
       var dimOk = dimCompat(sf.dim, df.dim);
       var curOk = currencyCompat(s.currency, d.currency);
       var signOk = signCompat(d, s);
-      if ((sameVal && dimOk && curOk && signOk) || (d.zero && s.zero && curOk)) { exact = s; break; }
+      if ((sameVal && dimOk && curOk && signOk) || (d.zero && s.zero && curOk)) { exacts.push(s); if (!exact) exact = s; }
       if (!d.zero && !s.zero && sf.sig === df.sig && sf.exp !== df.exp && dimOk && curOk && signOk){
         var dfExp = Math.abs(sf.exp - df.exp);
         if (!mag || dfExp < magDiff) { mag = s; magDiff = dfExp; }
@@ -446,9 +600,28 @@ function checkNumbers(draftNums, sourceNums){
       }
     }
     if (exact){
-      var bpNote = (d.unit !== exact.unit && (d.unit === 'bp' || exact.unit === 'bp'))
+      /* Neighbour-context check (v1.4.0): best exact occurrence wins; a
+         label conflict on every occurrence downgrades to yellow with the
+         conflicting groups named. Context never makes a number red. */
+      var bestMatch = exact, bestConflicts = null;
+      exacts.forEach(function(s){
+        var c = contextConflicts(d.tags, s.tags);
+        if (bestConflicts === null || c.length < bestConflicts.length){
+          bestMatch = s; bestConflicts = c;
+        }
+      });
+      if (bestConflicts && bestConflicts.length){
+        var parts = bestConflicts.map(function(c){
+          return CTX_GROUP_LABEL[c.group] + ': draft says ' + ctxValueLabel(c.draft) +
+                 ', source match says ' + ctxValueLabel(c.source);
+        });
+        return { d:d, status:'warn', match:bestMatch,
+          note:'Context check: the value matches the source, but the label differs (' +
+               parts.join('; ') + '). Verify this number belongs to the right item.' };
+      }
+      var bpNote = (d.unit !== bestMatch.unit && (d.unit === 'bp' || bestMatch.unit === 'bp'))
         ? 'Matches the source (basis points converted)' : 'Matches the source';
-      return { d:d, status:'ok', match:exact, note:bpNote };
+      return { d:d, status:'ok', match:bestMatch, note:bpNote };
     }
     if (mag){
       var factor = Math.pow(10, magDiff).toLocaleString('en-US');
@@ -579,7 +752,7 @@ function runCheck(draft, source, banText){
    buildMarkdownReport(result, meta) / buildCsvReport(result) take the object
    returned by runCheck. meta.date (Date or string) stamps the report; the
    same stamp names the downloaded files via exportFilename. */
-var TOOL_VERSION = 'v1.3.3';
+var TOOL_VERSION = 'v1.4.0';
 function pad2(n){ return (n < 10 ? '0' : '') + n; }
 function formatStamp(date){
   if (typeof date === 'string') return date;
@@ -847,10 +1020,10 @@ if (typeof document !== 'undefined'){
     if (!lastResult) return;
     window.print();
   });
-  console.log('Digital Sentry v1.3.3 · MiaoBuilds · English edition of KWSSZ-9C1E');
+  console.log('Digital Sentry v1.4.0 · MiaoBuilds · English edition of KWSSZ-9C1E');
 }
 /* Node test export */
-if (typeof module !== 'undefined'){ module.exports = { runCheck:runCheck, extractNumbers:extractNumbers, checkNumbers:checkNumbers, magnitudeWords:magnitudeWords, checkQuotes:checkQuotes, checkStyle:checkStyle, buildMarkdownReport:buildMarkdownReport, buildCsvReport:buildCsvReport, exportFilename:exportFilename }; }
+if (typeof module !== 'undefined'){ module.exports = { runCheck:runCheck, extractNumbers:extractNumbers, checkNumbers:checkNumbers, magnitudeWords:magnitudeWords, checkQuotes:checkQuotes, checkStyle:checkStyle, contextTags:contextTags, contextConflicts:contextConflicts, buildMarkdownReport:buildMarkdownReport, buildCsvReport:buildCsvReport, exportFilename:exportFilename }; }
 </script>
 </body>
 </html>
