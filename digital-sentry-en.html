@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Digital Sentry v1.4.0 (English edition) · MiaoBuilds · English edition of the original No.001 tool (KWSSZ-9C1E, first released 2026-11-17; v1.2 false-green fixes 2026-12-12; v1.3 export reports 2026-12-16; v1.3.1 audit fixes 2026-12-19; v1.3.2 unit-crosstalk fix 2026-12-19; v1.3.3 source cleanup 2026-12-22; v1.4.0 neighbour-context downgrade 2026-12-23) -->
+<!-- Digital Sentry v1.4.1 (English edition) · MiaoBuilds · English edition of the original No.001 tool (KWSSZ-9C1E, first released 2026-11-17; v1.2 false-green fixes 2026-12-12; v1.3 export reports 2026-12-16; v1.3.1 audit fixes 2026-12-19; v1.3.2 unit-crosstalk fix 2026-12-19; v1.3.3 source cleanup 2026-12-22; v1.4.0 neighbour-context downgrade 2026-12-23; v1.4.1 context false-yellow fixes 2026-12-25) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -114,7 +114,7 @@
     <button id="checkBtn">Run check</button>
     <button class="ghost" id="demoBtn">Load the accident case ($250B → $250M)</button>
     <button class="ghost" id="clearBtn">Clear</button>
-    <span class="hint">v1.4.0 works on pasted text only; it does not fetch URLs. Numbers, quotes and style must all pass for a green light. A value found in the source under a different label (GAAP vs non-GAAP, guidance vs actual, another metric or period) is yellow, not green. If nothing checkable is extracted, you get a grey light instead of a pass.</span>
+    <span class="hint">v1.4.1 works on pasted text only; it does not fetch URLs. Numbers, quotes and style must all pass for a green light. A value found in the source under a different label (GAAP vs non-GAAP, guidance vs actual, another metric or period) is yellow, not green. If nothing checkable is extracted, you get a grey light instead of a pass.</span>
   </div>
 
   <details>
@@ -142,8 +142,8 @@ The real question is
 
   <footer>
     MiaoBuilds · Building small tools with AI, in public<br>
-    Digital Sentry v1.4.0 · A single local file · No network · No upload<br>
-    <a href="https://github.com/MiaoBuilds/digital-sentry/releases/download/v1.4.0/digital-sentry-en.html" style="color:#0f3d3e;">Download this file</a> · <a href="https://github.com/MiaoBuilds/digital-sentry" style="color:#0f3d3e;">View on GitHub</a>
+    Digital Sentry v1.4.1 · A single local file · No network · No upload<br>
+    <a href="https://github.com/MiaoBuilds/digital-sentry/releases/download/v1.4.1/digital-sentry-en.html" style="color:#0f3d3e;">Download this file</a> · <a href="https://github.com/MiaoBuilds/digital-sentry" style="color:#0f3d3e;">View on GitHub</a>
   </footer>
 </main>
 
@@ -254,7 +254,7 @@ function makeNum(text, start, end, raw, numStr, numVal, scaleExp, unit, currency
 }
 
 
-/* Neighbour-context tags (v1.4.0): a value that exact-matches the source is
+/* Neighbour-context tags (v1.4.0, false-yellow fixes v1.4.1): a value that exact-matches the source is
    only green if its nearest labels agree. Each number carries, per tag
    group, the nearest label inside its sentence (preceding preferred;
    following labels pay a distance penalty; 90-char cap). checkNumbers
@@ -268,7 +268,8 @@ var CTX_GROUPS = {
     'revenue': ['net sales', 'revenue', 'sales', 'top line'],
     'profit': ['net income', 'net profit', 'profit', 'bottom line'],
     'operating-income': ['operating income', 'operating profit'],
-    'eps': ['earnings per share', 'per-share earnings', 'eps'],
+    'eps': ['earnings per share', 'per-share earnings', 'per diluted share',
+            'per basic share', 'per share', 'eps'],
     'dividend': ['dividend per share', 'dividend'],
     'gross-margin': ['gross margin'], 'operating-margin': ['operating margin'],
     'margin': ['margin'],
@@ -388,7 +389,13 @@ function contextTags(text, pos, end){
     var best = null, bestDist = 1e9;
     tags[group].forEach(function(h){
       var hs = h.start + a, he = h.end + a;
-      var dist = he <= pos ? pos - he : hs >= end ? hs - end + 20 : 0;
+      /* v1.4.1: a postposed basis label ("$6.38 on a non-GAAP basis")
+         belongs to the number it follows, so it pays no distance
+         penalty; otherwise the previous number's basis label wins. */
+      var postBasis = group === 'basis' && hs >= end &&
+        /^\s+on\s+an?\s+$/i.test(text.slice(end, hs));
+      var dist = he <= pos ? pos - he
+        : hs >= end ? hs - end + (postBasis ? 0 : 20) : 0;
       if (dist < bestDist){ bestDist = dist; best = h.canon; }
     });
     if (best && bestDist <= 90) out[group] = best;
@@ -752,7 +759,7 @@ function runCheck(draft, source, banText){
    buildMarkdownReport(result, meta) / buildCsvReport(result) take the object
    returned by runCheck. meta.date (Date or string) stamps the report; the
    same stamp names the downloaded files via exportFilename. */
-var TOOL_VERSION = 'v1.4.0';
+var TOOL_VERSION = 'v1.4.1';
 function pad2(n){ return (n < 10 ? '0' : '') + n; }
 function formatStamp(date){
   if (typeof date === 'string') return date;
@@ -1020,7 +1027,7 @@ if (typeof document !== 'undefined'){
     if (!lastResult) return;
     window.print();
   });
-  console.log('Digital Sentry v1.4.0 · MiaoBuilds · English edition of KWSSZ-9C1E');
+  console.log('Digital Sentry v1.4.1 · MiaoBuilds · English edition of KWSSZ-9C1E');
 }
 /* Node test export */
 if (typeof module !== 'undefined'){ module.exports = { runCheck:runCheck, extractNumbers:extractNumbers, checkNumbers:checkNumbers, magnitudeWords:magnitudeWords, checkQuotes:checkQuotes, checkStyle:checkStyle, contextTags:contextTags, contextConflicts:contextConflicts, buildMarkdownReport:buildMarkdownReport, buildCsvReport:buildCsvReport, exportFilename:exportFilename }; }
