@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Digital Sentry v1.4.1 (English edition) · MiaoBuilds · English edition of the original No.001 tool (KWSSZ-9C1E, first released 2026-11-17; v1.2 false-green fixes 2026-12-12; v1.3 export reports 2026-12-16; v1.3.1 audit fixes 2026-12-19; v1.3.2 unit-crosstalk fix 2026-12-19; v1.3.3 source cleanup 2026-12-22; v1.4.0 neighbour-context downgrade 2026-12-23; v1.4.1 context false-yellow fixes 2026-12-25) -->
+<!-- Digital Sentry v1.4.2 (English edition) · MiaoBuilds · English edition of the original No.001 tool (KWSSZ-9C1E, first released 2026-11-17; v1.2 false-green fixes 2026-12-12; v1.3 export reports 2026-12-16; v1.3.1 audit fixes 2026-12-19; v1.3.2 unit-crosstalk fix 2026-12-19; v1.3.3 source cleanup 2026-12-22; v1.4.0 neighbour-context downgrade 2026-12-23; v1.4.1 context false-yellow fixes 2026-12-25; v1.4.2 quote truncation/edit fixes 2026-12-26) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -114,7 +114,7 @@
     <button id="checkBtn">Run check</button>
     <button class="ghost" id="demoBtn">Load the accident case ($250B → $250M)</button>
     <button class="ghost" id="clearBtn">Clear</button>
-    <span class="hint">v1.4.1 works on pasted text only; it does not fetch URLs. Numbers, quotes and style must all pass for a green light. A value found in the source under a different label (GAAP vs non-GAAP, guidance vs actual, another metric or period) is yellow, not green. If nothing checkable is extracted, you get a grey light instead of a pass.</span>
+    <span class="hint">v1.4.2 works on pasted text only; it does not fetch URLs. Numbers, quotes and style must all pass for a green light. A value found in the source under a different label (GAAP vs non-GAAP, guidance vs actual, another metric or period) is yellow, not green. A quote cut so that a negation, condition or hedge just outside it is left behind is also yellow, with the cut words named; standard edits (first-letter case, terminal punctuation, ellipsis, brackets) do not turn a quote red. If nothing checkable is extracted, you get a grey light instead of a pass.</span>
   </div>
 
   <details>
@@ -142,8 +142,8 @@ The real question is
 
   <footer>
     MiaoBuilds · Building small tools with AI, in public<br>
-    Digital Sentry v1.4.1 · A single local file · No network · No upload<br>
-    <a href="https://github.com/MiaoBuilds/digital-sentry/releases/download/v1.4.1/digital-sentry-en.html" style="color:#0f3d3e;">Download this file</a> · <a href="https://github.com/MiaoBuilds/digital-sentry" style="color:#0f3d3e;">View on GitHub</a>
+    Digital Sentry v1.4.2 · A single local file · No network · No upload<br>
+    <a href="https://github.com/MiaoBuilds/digital-sentry/releases/download/v1.4.2/digital-sentry-en.html" style="color:#0f3d3e;">Download this file</a> · <a href="https://github.com/MiaoBuilds/digital-sentry" style="color:#0f3d3e;">View on GitHub</a>
   </footer>
 </main>
 
@@ -690,12 +690,136 @@ function wordDiff(a, b){
   while (y2<m){ outB.push('<add>'+B[y2]+'</add>'); y2++; }
   return { draftHtml: outA.join(' '), sourceHtml: outB.join(' ') };
 }
+/* Quote comparison helpers (v1.4.2): standard editorial edits are not
+   errors, but a verbatim substring can still mislead when the words just
+   outside the cut carry a negation, condition or hedge. So: normalise
+   first-letter case and terminal punctuation, match ellipsis/bracket
+   segments in order, and downgrade to warn (never bad) naming the cut
+   words when a trigger sits just outside the match in the same sentence.
+   A quote with no similar source sentence is bad, not warn: the more
+   fabricated, the lighter the verdict was before this fix. */
+var QUOTE_TRIGGERS = ['not','never','no','cannot',"can't","couldn't","won't","wouldn't",
+  "shouldn't","isn't","aren't","wasn't","weren't","doesn't","don't","didn't","hasn't",
+  "haven't","hadn't",'if','unless','may','might','would','could','only'];
+function quoteCore(s){
+  return normText(s).replace(/^[\s.,;:]+/, '').replace(/[\s.,;:]+$/, '');
+}
+function firstAlphaVariants(s){
+  var out = [s], m = s.match(/[A-Za-z]/);
+  if (m){
+    var i = m.index, c = s[i];
+    var t = (c === c.toUpperCase()) ? c.toLowerCase() : c.toUpperCase();
+    out.push(s.slice(0,i) + t + s.slice(i+1));
+  }
+  return out;
+}
+function findAllCmp(srcNorm, segment, from){
+  var hits = [];
+  firstAlphaVariants(segment).forEach(function(v){
+    var i = srcNorm.indexOf(v, from || 0);
+    while (i !== -1){ hits.push({ start:i, end:i + v.length }); i = srcNorm.indexOf(v, i + 1); }
+  });
+  return hits.sort(function(a,b){ return a.start - b.start; });
+}
+function quoteContext(srcNorm, start, end){
+  /* Words just outside the match, same sentence, clause-bounded by
+     ';' and ' but ' (a negation before 'but' does not scope over the quote).
+     Returns trigger words found plus the cut phrases to name. */
+  var before = srcNorm.slice(0, start);
+  var sentStart = Math.max(before.lastIndexOf('. '), before.lastIndexOf('! '), before.lastIndexOf('? '));
+  before = before.slice(sentStart + 1);
+  var cutB = Math.max(before.lastIndexOf(';'), before.toLowerCase().lastIndexOf(' but '));
+  if (cutB !== -1) before = before.slice(cutB + 1);
+  var bWords = before.trim() ? before.trim().split(/\s+/) : [];
+  var bWin = bWords.slice(-8);
+  var after = srcNorm.slice(end);
+  var sentEnd = after.search(/[.!?](\s|$)/);
+  if (sentEnd !== -1) after = after.slice(0, sentEnd);
+  var cutA = after.indexOf(';');
+  var butA = after.toLowerCase().indexOf(' but ');
+  if (cutA !== -1) after = after.slice(0, cutA);
+  if (butA !== -1) after = after.slice(0, butA);
+  var aWords = after.trim() ? after.trim().split(/\s+/) : [];
+  var aWin = aWords.slice(0, 8);
+  function triggers(words){
+    var clean = words.map(function(w){ return w.toLowerCase().replace(/^[^a-z']+|[^a-z']+$/g,''); });
+    return clean.filter(function(w, i){
+      if (QUOTE_TRIGGERS.indexOf(w) === -1) return false;
+      /* 'not just/only X but Y' is contrast, not negation of the quote */
+      if (w === 'not' && (clean[i+1] === 'just' || clean[i+1] === 'only')) return false;
+      return true;
+    });
+  }
+  var bt = triggers(bWin), at = triggers(aWin);
+  /* 'only' after the quote only matters as 'only if/when'; alone it is
+     usually emphasis ("grew only 2%") and would false-yellow clean quotes. */
+  if (at.length === 1 && at[0] === 'only' &&
+      !/^\s*only\s+(if|when)\b/i.test(after)) at = [];
+  return { beforeTriggers:bt, afterTriggers:at,
+           beforePhrase:bWin.slice(-6).join(' '), afterPhrase:aWin.slice(0,6).join(' ') };
+}
+function matchSegments(srcNorm, segments){
+  /* Sequential in-order match; prefer a placement with no context
+     triggers (best match, as with numbers). Returns null if no placement. */
+  var firstHits = findAllCmp(srcNorm, segments[0], 0);
+  var fallback = null;
+  for (var h = 0; h < firstHits.length; h++){
+    var pos = firstHits[h].end, gaps = [], ok = true, lastEnd = firstHits[h].end;
+    for (var i = 1; i < segments.length; i++){
+      var hits = findAllCmp(srcNorm, segments[i], pos);
+      if (!hits.length){ ok = false; break; }
+      gaps.push(srcNorm.slice(pos, hits[0].start));
+      pos = hits[0].end; lastEnd = hits[0].end;
+    }
+    if (!ok) continue;
+    var cand = { start:firstHits[h].start, end:lastEnd, gaps:gaps,
+                 ctx:quoteContext(srcNorm, firstHits[h].start, lastEnd) };
+    if (!cand.ctx.beforeTriggers.length && !cand.ctx.afterTriggers.length) return cand;
+    if (!fallback) fallback = cand;
+  }
+  return fallback;
+}
 function checkQuotes(draftQuotes, sourceText){
   var srcNorm = normText(sourceText);
   var sentences = sourceText.split(/(?<=[.!?])\s+/);
   return draftQuotes.map(function(q){
     var qn = normText(q.raw);
-    if (srcNorm.indexOf(qn) !== -1) return { q:q, status:'ok', note:'Matches the source word for word' };
+    /* Whitespace at a quote edge usually means nested quotes broke
+       extraction into fragments; never pass a fragment as verbatim. */
+    if (q.raw !== q.raw.trim())
+      return { q:q, status:'warn', note:'Quote boundary looks broken (nested quotes?). Check this quotation manually.' };
+    var hasEllipsis = /(\.\.\.|…)/.test(qn);
+    var brackets = qn.match(/\[[^\]]*\]/g) || [];
+    var work = qn.replace(/(\.\.\.|…)/g, '\u0001').replace(/\[[^\]]*\]/g, '\u0001');
+    var segments = work.split('\u0001').map(quoteCore).filter(function(x){ return x.length >= 3; });
+    if (segments.length){
+      var m = matchSegments(srcNorm, segments);
+      if (m){
+        var gapWarn = m.gaps.some(function(g){
+          return /[.!?](\s|$)/.test(g) || g.split(/\s+/).length > 30;
+        });
+        if (m.ctx.beforeTriggers.length || m.ctx.afterTriggers.length){
+          var parts = [];
+          if (m.ctx.beforeTriggers.length)
+            parts.push("the source has '" + m.ctx.beforePhrase + "' just before this quote");
+          if (m.ctx.afterTriggers.length)
+            parts.push("the source continues '" + m.ctx.afterPhrase + "' just after it");
+          return { q:q, status:'warn',
+            note:'Matches the source word for word, but ' + parts.join(' and ') +
+                 '. Check the truncation does not change the meaning.' };
+        }
+        if (brackets.length)
+          return { q:q, status:'warn',
+            note:'Matches the source apart from the bracketed edit ' + brackets.join(' ') +
+                 '. Verify the bracketed words.' };
+        if (gapWarn)
+          return { q:q, status:'warn',
+            note:'Ellipsis joins passages from different source sentences or far apart. Check the join does not change the meaning.' };
+        return { q:q, status:'ok',
+          note: hasEllipsis ? 'Matches the source with a disclosed omission (ellipsis)'
+                            : 'Matches the source word for word' };
+      }
+    }
     /* Find the source sentence with the highest word overlap, then diff word by word */
     var qWords = qn.toLowerCase().split(/\s+/);
     var best = null, bestScore = -1;
@@ -706,7 +830,7 @@ function checkQuotes(draftQuotes, sourceText){
       if (score > bestScore){ bestScore = score; best = s; }
     });
     if (!best || bestScore < 0.3)
-      return { q:q, status:'warn', note:'No similar sentence found in the source. Check the attribution.' };
+      return { q:q, status:'bad', note:'Not found in the source. Check the quote, or paste the full source.' };
     var bestClean = normText(best).replace(/^["'“”\u300c\u300d]+/, '').replace(/["'“”\u300c\u300d]+$/, '');
     var diff = wordDiff(qn, bestClean);
     return { q:q, status:'bad', note:'Differs word by word from the closest source sentence', diff:diff, sourceSentence: bestClean };
@@ -759,7 +883,7 @@ function runCheck(draft, source, banText){
    buildMarkdownReport(result, meta) / buildCsvReport(result) take the object
    returned by runCheck. meta.date (Date or string) stamps the report; the
    same stamp names the downloaded files via exportFilename. */
-var TOOL_VERSION = 'v1.4.1';
+var TOOL_VERSION = 'v1.4.2';
 function pad2(n){ return (n < 10 ? '0' : '') + n; }
 function formatStamp(date){
   if (typeof date === 'string') return date;
@@ -1027,7 +1151,7 @@ if (typeof document !== 'undefined'){
     if (!lastResult) return;
     window.print();
   });
-  console.log('Digital Sentry v1.4.1 · MiaoBuilds · English edition of KWSSZ-9C1E');
+  console.log('Digital Sentry v1.4.2 · MiaoBuilds · English edition of KWSSZ-9C1E');
 }
 /* Node test export */
 if (typeof module !== 'undefined'){ module.exports = { runCheck:runCheck, extractNumbers:extractNumbers, checkNumbers:checkNumbers, magnitudeWords:magnitudeWords, checkQuotes:checkQuotes, checkStyle:checkStyle, contextTags:contextTags, contextConflicts:contextConflicts, buildMarkdownReport:buildMarkdownReport, buildCsvReport:buildCsvReport, exportFilename:exportFilename }; }
